@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.pelotasplus.ugh.data.ImportException
 import dev.pelotasplus.ugh.data.UghImporter
+import dev.pelotasplus.ugh.rules.Friends
 import dev.pelotasplus.ugh.rules.Opening
 import dev.pelotasplus.ugh.rules.Storage
 
@@ -31,6 +32,7 @@ import dev.pelotasplus.ugh.rules.Storage
  * [gameFile] is the player's ugh.exe if the platform found it, else [problem] says why not.
  * [pickFile] is for platforms without a data folder: it lets the player choose a file and hands
  * over its bytes, or null if it could not be read. It is not called back when the player cancels.
+ * With [friends] two players take two phones, else they share the keyboard.
  * [firstLevel] counts from 0 and skips the menu. [session] is for going on with an earlier App's game.
  */
 @Composable
@@ -42,6 +44,7 @@ fun App(
     session: Session? = null,
     opening: Opening = Opening.PLAYS,
     storage: Storage? = null,
+    friends: Friends? = null,
 ) {
     val current = remember(session) { session ?: Session() }
     DisposableEffect(current) { onDispose { if (session == null) current.close() } }
@@ -60,7 +63,7 @@ fun App(
         Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(), Alignment.Center) {
             when (val g = current.data) {
                 null -> Setup(error, pickFile?.let { pick -> { pick(::open) } })
-                else -> GameScreen(g, remember(current, g) { current.play(g, firstLevel?.coerceIn(g.onePlayerLevels.indices), opening, storage) })
+                else -> GameScreen(g, remember(current, g) { current.play(g, firstLevel?.coerceIn(g.onePlayerLevels.indices), opening, storage, friends) })
             }
         }
     }

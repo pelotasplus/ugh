@@ -48,11 +48,14 @@ import dev.pelotasplus.ugh.render.rockText
 import dev.pelotasplus.ugh.render.wetSlab
 import dev.pelotasplus.ugh.render.toArgb
 import dev.pelotasplus.ugh.rules.Input
+import dev.pelotasplus.ugh.rules.rockLines
 import kotlin.math.roundToInt
 
 // Sizes in pixels of the art.
 private const val PANEL_WIDTH = 204
 private const val PANEL_HEIGHT = 112
+private const val WIDE_PANEL_WIDTH = 284
+private const val WAITING_LETTERS = 16
 private const val SLAB_WIDTH = 176
 private const val SLAB_HEIGHT = 26
 
@@ -82,6 +85,21 @@ internal fun PauseMenu(
                     Slab(if (isMuted) "SOUND: OFF" else "SOUND: ON", onMute)
                     Slab("GIVE UP") { isGivingUp = true }
                 }
+            }
+        }
+    }
+}
+
+/** While the other phone does not answer. */
+@Composable
+internal fun WaitingMenu(data: GameData, text: String, onQuit: () -> Unit, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier) {
+        val pixel = minOf(2.2.dp, maxWidth / WIDE_PANEL_WIDTH, maxHeight / PANEL_HEIGHT)
+        Box(Modifier.pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }, Alignment.Center) {
+            Picture(data, remember(data) { wetSlab(data, WIDE_PANEL_WIDTH, PANEL_HEIGHT) }, pixel)
+            Column(verticalArrangement = Arrangement.spacedBy(pixel * 6), horizontalAlignment = Alignment.CenterHorizontally) {
+                for (line in rockLines(text, WAITING_LETTERS).take(3)) Picture(data, remember(data, line) { rockText(data, line) }, pixel)
+                RockButton(data, remember(data) { rockSlab(data, SLAB_WIDTH, SLAB_HEIGHT, "GIVE UP") }, pixel, "Give up", onQuit)
             }
         }
     }

@@ -41,6 +41,7 @@ import dev.pelotasplus.ugh.rules.Game
 internal fun GameScreen(data: GameData, play: Play) {
     val game = play.game
     val speaker = play.speaker
+    val stepper = play.stepper
     val keyboard = remember(play) { Keyboard(onMute = play::mute) }
     val focus = remember { FocusRequester() }
     val focused = LocalWindowInfo.current.isWindowFocused
@@ -55,9 +56,9 @@ internal fun GameScreen(data: GameData, play: Play) {
         while (true) withFrameNanos { now ->
             val steps = clock.advance(now)
             repeat(steps) {
-                game.step(keyboard.take(game.players))
-                speaker.post(game.sounds)
+                if (stepper.step(keyboard::take)) speaker.post(game.sounds)
             }
+            stepper.onFrame(now)
             keyboard.isTyping = game.isTyping
             speaker.onFrame()
             if (steps > 0) frame++
@@ -69,17 +70,21 @@ internal fun GameScreen(data: GameData, play: Play) {
     var fingers by remember { mutableStateOf(emptyList<Offset>()) }
     val brightness = remember(frame) { game.brightness }
     val colors = remember(frame) { game.palette }
-    val players = remember(frame) { game.players }
+    val players = remember(frame) { if (play.friends == null) game.players else 1 }
+    val trouble = remember(frame) { stepper.trouble }
     val rows = remember(frame) { game.rows }
     val isWaiting = remember(frame) { game.isWaiting && frame / BLINK_STEPS % 2 == 0L }
     val isPaused = remember(frame) { game.isPaused }
     val isPlaying = remember(frame) { game.world != null }
-    val hasStone = remember(frame) { game.world?.crafts.orEmpty().map { it.hasStone } }
+    val hasStone = remember(frame) {
+        val crafts = game.world?.crafts.orEmpty()
+        (game.pair?.let { crafts.drop(it.me).take(1) } ?: crafts).map { it.hasStone }
+    }
     val isTyping = remember(frame) { game.isTyping }
     val hasSpace = remember(frame) { game.isTypingName }
 
     // Its buttons took the keyboard along.
-    LaunchedEffect(isPaused) { focus.requestFocus() }
+    LaunchedEffect(isPaused, trouble != null) { focus.requestFocus() }
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black)
@@ -100,7 +105,7 @@ internal fun GameScreen(data: GameData, play: Play) {
         val shown = CanvasMapping.destRect(size.width, size.height, rows)
         val density = LocalDensity.current.density
         val pad = remember(size, density, players) { TouchPad(size, density, players) }
-        val activePad by rememberUpdatedState(pad.takeIf { usesTouch && isPlaying && !isPaused })
+        val activePad by rememberUpdatedState(pad.takeIf { usesTouch && isPlaying && !isPaused && trouble == null })
 
         val isPausedNow by rememberUpdatedState(isPaused)
 
@@ -140,7 +145,13 @@ internal fun GameScreen(data: GameData, play: Play) {
                 val top = if ((size.height / density).dp - below >= LETTER_PAD_HEIGHT) below else 0.dp
                 LetterPad(data, hasSpace, keyboard::type, Modifier.align(Alignment.TopCenter).padding(top = top))
             }
-            if (isPaused) PauseMenu(data, play.isMuted, keyboard::pause, play::mute, keyboard::quit, Modifier.align(Alignment.Center))
+            if (trouble != null) {
+                fun giveUp() {
+                    stepper.part()
+                    keyboard.clear()
+                }
+                WaitingMenu(data, trouble, ::giveUp, Modifier.align(Alignment.Center))
+            } else if (isPaused) PauseMenu(data, play.isMuted, keyboard::pause, play::mute, keyboard::quit, Modifier.align(Alignment.Center))
         }
     }
 }
