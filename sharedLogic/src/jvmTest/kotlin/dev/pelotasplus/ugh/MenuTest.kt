@@ -20,7 +20,12 @@ class MenuTest {
     private val data = Original.game
     private val game = Game(data)
 
-    private fun step(frames: Int, input: Input = Input()) = repeat(frames) { game.step(input) }
+    private val heard = mutableListOf<SoundCue>()
+
+    private fun step(frames: Int, input: Input = Input()) = repeat(frames) {
+        game.step(input)
+        heard += game.sounds
+    }
 
     private fun ready() = step(120).also { assertEquals(256, game.brightness) }
 
@@ -29,6 +34,8 @@ class MenuTest {
     /** From the menu into the level. */
     private fun start(input: Input = Input(function = 1)) {
         step(1, input)
+        step(100)
+        step(1, Input(anyKey = true)) // story
         step(300)
         step(1, Input(anyKey = true))
         step(70)
@@ -119,7 +126,7 @@ class MenuTest {
         assertFalse(game.isPaused)
         step(400)
         step(1, Input(anyKey = true)) // bad luck
-        step(100)
+        step(250)
         step(1, Input(anyKey = true)) // title scene
         step(200)
         shows(2, 1, "NONE")
@@ -134,6 +141,9 @@ class MenuTest {
         game.world!!.isCleared = true
         game.world!!.endAttempt()
         step(400)
+        assertTrue(SoundCue.Start(SoundId.MUSIC_ENDING) in heard)
+        step(1, Input(anyKey = true))
+        step(250)
         step(1, Input(anyKey = true)) // title scene
         step(200)
         shows(1, 1, data.onePlayerLevels.last().password)

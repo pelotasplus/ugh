@@ -6,6 +6,7 @@ import dev.pelotasplus.ugh.data.GameData
 import dev.pelotasplus.ugh.data.SoundId
 import dev.pelotasplus.ugh.data.TextLine
 import dev.pelotasplus.ugh.data.TextScreen
+import dev.pelotasplus.ugh.data.Texts
 import dev.pelotasplus.ugh.render.CutsceneRenderer
 import dev.pelotasplus.ugh.render.Framebuffer
 import dev.pelotasplus.ugh.render.Hud
@@ -42,7 +43,7 @@ enum class Opening { NONE, PLAYS, WAITS }
  *
  * With [firstLevel] the first game starts right there, without an [opening].
  *
- * Still missing from the original's flow: credits, story, high scores, ending.
+ * Still missing from the original's flow: new high scores.
  */
 class Game(
     private val data: GameData,
@@ -154,11 +155,17 @@ class Game(
         }
     }
 
-    /** Any key ends it. */
-    private inner class Cut(id: CutsceneId, private val music: SoundId?, private val then: () -> Scene) : Scene {
+    /** The player can end it early and goes to [onKey]. */
+    private inner class Cut(
+        id: CutsceneId,
+        private val music: SoundId? = null,
+        private val onKey: (() -> Scene)? = null,
+        private val then: () -> Scene,
+    ) : Scene {
         private val player = CutscenePlayer(data.cutscenes.getValue(id))
         private val renderer = CutsceneRenderer(data, player)
         private var hasStarted = false
+        private var isSkipped = false
         override val brightness get() = player.brightness
 
         init {
@@ -170,13 +177,28 @@ class Game(
             hasStarted = true
             player.step()
             renderer.draw(picture)
-            if (input.anyKey || input.quit) player.leave()
+            if ((input.anyKey || input.quit) && !player.isOver) {
+                isSkipped = true
+                player.leave()
+            }
         }
 
-        override fun next() = if (player.isDark) then() else null
+        override fun next() = if (player.isDark) (onKey?.takeIf { isSkipped } ?: then)() else null
     }
 
-    private fun title(): Scene = Cut(CutsceneId.TITLE, SoundId.MUSIC_TITLE) { Menu(withMusic = false) }
+    /**
+     * What runs until somebody plays: logo, credits, the parade, the high scores, the menu and all over again. In the
+     * original a key leads to the next of these and only Escape to the menu; here everything does, as fingers have no Escape.
+     */
+    private fun title(music: SoundId? = SoundId.MUSIC_TITLE): Scene = Cut(CutsceneId.TITLE, music, ::menu) { credits(0) }
+
+    private fun credits(page: Int): Scene = Text(data.texts.credits(page), null, CREDITS_FRAMES, DARK_FRAMES, ::menu) {
+        if (page + 1 < Texts.CREDITS) credits(page + 1) else Cut(CutsceneId.CREDITS, onKey = ::menu, then = ::highScores)
+    }
+
+    private fun highScores(): Scene = Text(data.texts.defaultScores(), null, SCORES_FRAMES, DARK_FRAMES, then = ::menu)
+
+    private fun menu(): Scene = Menu(withMusic = false)
 
     private inner class Menu(private val withMusic: Boolean) : Scene {
         override var brightness = 0
@@ -184,17 +206,26 @@ class Game(
             private set
         private var age = 0
         private var blink = 0
+        private var idle = 0
         private var leaving = false
+
+        /** Nobody plays: once more from the logo. */
+        private var goesRound = false
 
         override fun step(input: Input) {
             if (age == 0 && withMusic) cues += SoundCue.Start(SoundId.MUSIC_TITLE)
             if (++age <= DARK_FRAMES) return
             if (!leaving) if (isTyping) type(input.typed) else choose(input)
+            idle = if (isTyping || input.anyKey || input.tap != null || brightness < World.FULL_BRIGHTNESS) 0 else idle + 1
+            if (!leaving && (idle > MENU_FRAMES || !isTyping && input.typed.any { it.lowercaseChar() == 'c' })) {
+                goesRound = true
+                leaving = true
+            }
             brightness = minOf(brightness + if (leaving) -TEXT_FADE else TEXT_FADE, World.FULL_BRIGHTNESS)
             draw()
         }
 
-        override fun next() = if (leaving && brightness <= 0) Dark(::newGame) else null
+        override fun next() = if (!leaving || brightness > 0) null else if (goesRound) title(music = null) else newGame()
 
         private fun choose(input: Input) {
             val typed = input.typed.firstOrNull()
@@ -247,18 +278,22 @@ class Game(
     private fun newGame(): Scene {
         level = levels.indexOfFirst { it.password == password }.coerceAtLeast(0)
         lastWaterRow = STORY_WATER_ROW
-        return getReady()
+        return Cut(CutsceneId.STORY) { Dark(::getReady) }
     }
 
-    /** Fades in, stays for [frames] or until a key, fades out. */
+    /** Waits [dark] frames, fades in, stays for [frames] or until a key, which leads to [onKey], and fades out. */
     private inner class Text(
         text: TextScreen,
-        private val jingle: SoundId,
+        private val jingle: SoundId?,
         private val frames: Int,
+        private val dark: Int = 0,
+        private val onKey: (() -> Scene)? = null,
         private val then: () -> Scene,
     ) : Scene {
         override var brightness = 0
         private var age = 0
+        private var held = 0
+        private var isSkipped = false
         private var leaving = false
 
         init {
@@ -267,12 +302,17 @@ class Game(
         }
 
         override fun step(input: Input) {
-            if (age == 0) cues += SoundCue.Start(jingle)
-            if (++age > frames || input.anyKey) leaving = true
+            if (age == 0) jingle?.let { cues += SoundCue.Start(it) }
+            if (input.anyKey && !leaving) {
+                isSkipped = true
+                leaving = true
+            }
+            if (++age <= dark) return
+            if (brightness == World.FULL_BRIGHTNESS && ++held > frames) leaving = true
             brightness = minOf(brightness + if (leaving) -TEXT_FADE else TEXT_FADE, World.FULL_BRIGHTNESS)
         }
 
-        override fun next() = if (leaving && brightness <= 0) then() else null
+        override fun next() = if (leaving && brightness <= 0) (onKey?.takeIf { isSkipped } ?: then)() else null
     }
 
     /** The original waits in the dark until the music has faded. */
@@ -309,13 +349,13 @@ class Game(
         override fun next(): Scene? = if (world.isOver) Dark(::leave) else null
 
         private fun leave(): Scene = when {
-            world.isCleared && level == levels.lastIndex -> title() // TODO: the ending
+            world.isCleared && level == levels.lastIndex -> Cut(CutsceneId.ENDING, SoundId.MUSIC_ENDING) { Dark(::title) }
             world.isCleared -> {
                 level++
                 getReady(world.score, world.lives, world.multiplier)
             }
             world.lives > 1 -> getReady(world.score, world.lives - 1)
-            else -> Text(data.texts.gameOver(), SoundId.JINGLE_GAME_OVER, GAME_OVER_FRAMES, ::title)
+            else -> Text(data.texts.gameOver(), SoundId.JINGLE_GAME_OVER, GAME_OVER_FRAMES) { Dark(::title) }
         }
     }
 
@@ -328,6 +368,9 @@ class Game(
         const val STEPS_PER_SECOND = 70
         private const val TEXT_FADE = 4
         private const val GAME_OVER_FRAMES = 700
+        private const val CREDITS_FRAMES = 350
+        private const val SCORES_FRAMES = 1400
+        private const val MENU_FRAMES = 2100
         private const val FADE_FRAMES = 126 // 1.8 s
         private const val LIVES = 3
 

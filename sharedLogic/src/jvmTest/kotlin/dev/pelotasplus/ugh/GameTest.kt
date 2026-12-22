@@ -71,11 +71,14 @@ class GameTest {
         until(1000) { game.brightness == 256 } // bad luck
         step(1, Input(anyKey = true))
         until(100) { game.brightness == 0 }
-        until(200) { game.brightness == 256 } // title scene
+        until(300) { game.brightness == 256 } // title scene
         step(1, Input(anyKey = true))
         until(100) { game.brightness == 0 }
         until(200) { game.brightness == 256 } // menu
         step(1, Input(function = 1))
+        until(100) { game.brightness == 0 }
+        until(100) { game.brightness == 256 } // story
+        step(1, Input(anyKey = true))
         until(100) { game.brightness == 0 }
         step(130) // the music fades
         begin()

@@ -103,20 +103,53 @@ class OpeningTest {
     }
 
     @Test
-    fun theLogoSceneLeadsToTheMenuWithTheMusicGoingOn() {
-        for (skips in listOf(false, true)) {
+    fun aKeyLeadsFromTheLogoSceneToTheMenuWithTheMusicGoingOn() {
+        val game = Game(data, opening = Opening.PLAYS)
+        game.step(Input(quit = true))
+        game.isAtTitleScene()
+        game.steps(100)
+        game.step(key)
+        repeat(64 + 41 + 64) {
+            game.step(Input())
+            assertTrue(game.sounds.isEmpty())
+        }
+        assertEquals(256, game.brightness)
+        game.step(Input(function = 1))
+        assertEquals(252, game.brightness, "the menu listens")
+    }
+
+    @Test
+    fun goesRoundWhileNobodyPlays() {
+        val game = Game(data, opening = Opening.PLAYS)
+        game.step(Input(quit = true))
+        val sounds = mutableListOf<SoundCue>()
+        /** Frames from dark to dark. */
+        fun visible(): Int {
+            var frames = 0
+            while (game.brightness == 0 || frames == 0) { game.step(Input()); sounds += game.sounds; if (game.brightness > 0) frames++ }
+            while (game.brightness > 0) { game.step(Input()); sounds += game.sounds; if (game.brightness > 0) frames++ }
+            return frames
+        }
+        repeat(2) {
+            val lengths = List(12) { visible() }
+            // Without the 127 frames of fading: as long as in the original.
+            assertEquals(List(8) { 350 }, lengths.subList(1, 9).map { it - 127 }, "credits")
+            assertEquals(listOf(1400, 2100), listOf(lengths[10], lengths[11]).map { it - 127 }, "high scores, menu")
+            assertEquals(3129 - 621, lengths[9] - lengths[0], "parade and logo")
+        }
+        assertEquals(listOf<SoundCue>(SoundCue.Start(SoundId.MUSIC_TITLE)), sounds)
+    }
+
+    @Test
+    fun anyKeyLeadsToTheMenu() {
+        for (frames in listOf(300, 621 + 64 + 200, 621 + 64 + 10, 621 + 8 * 520 + 700, 621 + 8 * 520 + 3129 + 600)) {
             val game = Game(data, opening = Opening.PLAYS)
             game.step(Input(quit = true))
-            game.isAtTitleScene()
-            if (skips) game.steps(100)
-            game.step(if (skips) key else Input())
-            repeat(if (skips) 64 + 41 + 64 else 621 + 64 + 41 + 64) {
-                game.step(Input())
-                assertTrue(game.sounds.isEmpty())
-            }
-            assertEquals(256, game.brightness)
-            game.step(Input(function = 1))
-            assertEquals(252, game.brightness, "the menu listens")
+            game.steps(64 + frames)
+            game.step(key)
+            game.steps(64 + 41 + 65)
+            game.step(Input(function = 2))
+            assertTrue(game.isTyping, "after $frames frames")
         }
     }
 }

@@ -21,7 +21,8 @@ never be committed. With it, nothing asks for the file:
 
 ## State
 
-The menu and all levels are playable, alone and as a team, to "bad luck".
+The menu and all levels are playable, alone and as a team, from the story to
+"bad luck" or the ending.
 
 | Key | |
 |---|---|
@@ -41,8 +42,11 @@ On a touch screen, buttons appear with the first touch and go with the first key
 It opens with the original's four pictures; on the web the last one waits for a
 click, since browsers allow no sound before it.
 
-Missing: story, credits, ending, high scores, joysticks (so the menu
-leaves out "F5: CONTROL OPTIONS").
+Left alone, it shows the logo, the credits, the high scores and the menu in
+turn, as the original does. Any key or tap leads to the menu; in the original
+only Esc does.
+
+Missing: new high scores (it shows the original's), joysticks (so the menu leaves out "F5: CONTROL OPTIONS").
 
 `Game(classic = true)` brings back three bugs of the original (`../ugh.chani`,
 THE CLASSIC SWITCH). Default: off. There is no setting for it yet.
