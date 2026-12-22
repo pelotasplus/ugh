@@ -17,9 +17,6 @@ interface Speaker {
     /** Called every frame. */
     fun onFrame() {}
 
-    /** Called inside a key or click handler; browsers allow sound only from there. */
-    fun onUserAction() {}
-
     fun close()
 }
 

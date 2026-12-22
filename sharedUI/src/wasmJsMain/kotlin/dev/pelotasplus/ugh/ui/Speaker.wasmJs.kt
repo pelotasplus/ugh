@@ -2,6 +2,7 @@
 
 package dev.pelotasplus.ugh.ui
 
+import kotlinx.browser.document
 import org.khronos.webgl.Float32Array
 import org.khronos.webgl.set
 import dev.pelotasplus.ugh.audio.SoundCue
@@ -21,6 +22,13 @@ private class WebSpeaker(sounds: Map<SoundId, Sound>) : Speaker {
     private val rate = context.sampleRate
     private val renderer = SoundRenderer(SoundEngine(sounds), rate.toInt())
     private var end = 0.0
+    private var isClosed = false
+
+    init {
+        // Safari starts the sound only inside the page's own event; those of Compose come too late. In the capture
+        // phase, before the canvas takes them. Never removed: Kotlin does not promise that this works.
+        for (event in listOf("pointerdown", "touchend", "click", "keydown")) document.addEventListener(event, { wake() }, true)
+    }
 
     override var isOn = false
         set(value) {
@@ -51,11 +59,19 @@ private class WebSpeaker(sounds: Map<SoundId, Sound>) : Speaker {
         }
     }
 
-    override fun onUserAction() {
-        if (isOn && context.state != "running") context.resume()
+    private fun wake() {
+        if (isClosed || !isOn || context.state == "running") return
+        context.resume()
+        // Safari also wants something played.
+        context.createBufferSource().run {
+            buffer = context.createBuffer(1, 1, rate)
+            connect(context.destination)
+            start(0.0)
+        }
     }
 
     override fun close() {
+        isClosed = true
         context.close()
     }
 }

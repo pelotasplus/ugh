@@ -29,7 +29,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,7 +81,6 @@ internal fun GameScreen(data: GameData, play: Play) {
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black)
             .onPreviewKeyEvent { e ->
-                speaker.onUserAction()
                 when (e.type) {
                     KeyEventType.KeyDown -> {
                         usesTouch = false
@@ -110,7 +108,6 @@ internal fun GameScreen(data: GameData, play: Play) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Press || event.type == PointerEventType.Release) speaker.onUserAction()
                         for (c in event.changes) if (c.changedToDown()) { // not on a button of Compose
                             if (c.type == PointerType.Touch) usesTouch = true
                             focus.requestFocus()
