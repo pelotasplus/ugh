@@ -139,6 +139,26 @@ class World(
         waterRow = row
     }
 
+    /** Of everything that decides how the game goes on. */
+    internal fun checksum(): Int {
+        var sum = 17
+        fun add(vararg values: Int) = values.forEach { sum = 31 * sum + it }
+        add(score, lives, multiplier, fuel, cavemenLeft, deliveries, brightness, fade, waterLevel, waterRow)
+        add(if (oddFrame) 1 else 0, if (waterMoved) 1 else 0, if (burnsFuel) 1 else 0)
+        for (c in crafts) add(c.x, c.y, c.row, c.speedX, c.speedY, c.landed, c.cargo, c.sign, c.fare, c.minFare)
+        for (p in platforms) add(p.owner)
+        for (a in actors) {
+            add(a.type?.ordinal ?: -1, a.state.ordinal, a.x, a.y, a.pixelX, a.pixelY, a.sprite, a.frame, a.frameTimer)
+            add(a.leg, a.from, a.to, a.timer, a.craft, a.delay, a.speedY, a.hurry)
+        }
+        for (e in enemies) {
+            add(e.state.ordinal, e.x, e.y, e.speed, if (e.facesRight) 1 else 0, e.target, e.timer, e.nextItem, e.sprite, e.frame, e.frameTimer)
+        }
+        for (i in items) if (i == null) add(-1) else add(i.kind, i.x, i.y, i.speedX, i.speedY, i.timeLeft, if (i.lies) 1 else 0)
+        rain?.random?.let { add(*it) }
+        return sum
+    }
+
     // ---- helpers
 
     /** 0 floating, above 0 submerged. */
