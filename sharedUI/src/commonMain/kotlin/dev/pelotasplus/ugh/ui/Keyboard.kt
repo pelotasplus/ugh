@@ -33,7 +33,7 @@ class Keyboard(private val onMute: () -> Unit = {}) {
             when (key) {
                 Key.Enter, Key.NumPadEnter -> typed += Input.ENTER
                 Key.Backspace -> typed += Input.BACKSPACE
-                else -> if (codePoint in 0x21..0x7E) typed += codePoint.toChar()
+                else -> if (codePoint in 0x20..0x7E) typed += codePoint.toChar()
             }
         }
         return key in USED

@@ -44,7 +44,15 @@ class Texts internal constructor(private val ds: Bytes) {
     }
 
     /** The table as shipped. */
-    fun defaultScores() = TextScreen(DRY, true, layout(ds.cstr(0xC7B), 80))
+    internal fun defaultScores() = TextScreen(DRY, true, layout(ds.cstr(0xC7B), 80))
+
+    fun highScores(scores: List<HighScore>): TextScreen {
+        val shipped = defaultScores()
+        val rows = shipped.lines.takeLast(scores.size).zip(scores) { line, s ->
+            line.copy(text = s.name.padEnd(12) + "  " + s.score.toString().padStart(6))
+        }
+        return shipped.copy(lines = shipped.lines.dropLast(scores.size) + rows)
+    }
 
     /** Without the typed name, which goes to y = 160. */
     fun nameEntry() = TextScreen(159, true, layout(ds.cstr(0xC23).copyOf(0xC6D - 0xC23), 80))

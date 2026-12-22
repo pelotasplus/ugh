@@ -43,6 +43,7 @@ import dev.pelotasplus.ugh.render.Sprite
 import dev.pelotasplus.ugh.render.rockBackspace
 import dev.pelotasplus.ugh.render.rockPause
 import dev.pelotasplus.ugh.render.rockSlab
+import dev.pelotasplus.ugh.render.rockSpace
 import dev.pelotasplus.ugh.render.rockText
 import dev.pelotasplus.ugh.render.wetSlab
 import dev.pelotasplus.ugh.render.toArgb
@@ -106,9 +107,9 @@ private const val KEY_WIDTH = 24
 private const val WIDE_KEY_WIDTH = 36
 private const val PAD_WIDTH = 10 * (KEY_WIDTH + 1) + 3
 
-/** Only what a password can have. */
+/** Only what a password or, with [hasSpace], a name can have. */
 @Composable
-internal fun LetterPad(data: GameData, onKey: (Char) -> Unit, modifier: Modifier = Modifier) {
+internal fun LetterPad(data: GameData, hasSpace: Boolean, onKey: (Char) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth(), Alignment.TopCenter) {
         val pixel = minOf(2.2.dp, maxWidth / PAD_WIDTH)
         // Narrow keys stay high enough for a finger.
@@ -118,6 +119,10 @@ internal fun LetterPad(data: GameData, onKey: (Char) -> Unit, modifier: Modifier
                 for (c in row) {
                     val key = remember(data, height) { rockSlab(data, KEY_WIDTH, height, c.toString()) }
                     RockButton(data, key, pixel, c.toString()) { onKey(c) }
+                }
+                if (hasSpace && row == ROWS[2]) {
+                    val space = remember(data, height) { rockSpace(data, KEY_WIDTH, height) }
+                    RockButton(data, space, pixel, "Space") { onKey(' ') }
                 }
                 if (row == ROWS.last()) {
                     val back = remember(data, height) { rockBackspace(data, WIDE_KEY_WIDTH, height) }

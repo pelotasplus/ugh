@@ -64,7 +64,7 @@ class GameTest {
             val world = assertNotNull(game.world)
             assertEquals(lives, world.lives)
             world.multiplier = 4
-            world.score = 1234
+            world.score = 234 // not enough for the high scores
             world.fuel = 0
             until(3000, Input(listOf(Keys(up = true)))) { game.world == null }
         }

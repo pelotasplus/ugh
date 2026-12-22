@@ -46,7 +46,10 @@ Left alone, it shows the logo, the credits, the high scores and the menu in
 turn, as the original does. Any key or tap leads to the menu; in the original
 only Esc does.
 
-Missing: new high scores (it shows the original's), joysticks (so the menu leaves out "F5: CONTROL OPTIONS").
+The high scores start with the original's. They are kept in `~/.ugh`, the app's
+own files (Android) or the browser's storage.
+
+Missing: joysticks (so the menu leaves out "F5: CONTROL OPTIONS").
 
 `Game(classic = true)` brings back three bugs of the original (`../ugh.chani`,
 THE CLASSIC SWITCH). Default: off. There is no setting for it yet.

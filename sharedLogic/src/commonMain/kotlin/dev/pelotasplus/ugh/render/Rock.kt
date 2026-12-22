@@ -88,6 +88,17 @@ fun rockBackspace(data: GameData, width: Int, height: Int): Sprite {
     return slab
 }
 
+/** The same with the usual sign for a space, an open box. */
+fun rockSpace(data: GameData, width: Int, height: Int): Sprite {
+    val slab = carve(data, width, height) { x, y -> isSlab(x, y, width, height) }
+    slab.engrave { x, y ->
+        val across = x - (width - 14) / 2
+        val down = y - height / 2
+        across in 0..13 && down in 0..4 && (down >= 3 || across < 2 || across > 11)
+    }
+    return slab
+}
+
 /** Bare stone in the colours the game gives it under water. */
 fun wetSlab(data: GameData, width: Int, height: Int): Sprite {
     val slab = rockSlab(data, width, height)

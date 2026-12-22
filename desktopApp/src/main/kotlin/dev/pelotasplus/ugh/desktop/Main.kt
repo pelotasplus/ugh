@@ -7,6 +7,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.pelotasplus.ugh.data.UghImporter
 import dev.pelotasplus.ugh.ui.App
+import dev.pelotasplus.ugh.rules.Storage
 import java.io.File
 import java.io.IOException
 
@@ -20,9 +21,10 @@ fun main(args: Array<String>) {
         bytes == null -> "Cannot read $exe."
         else -> null
     }
+    val storage = FileStorage(File(System.getProperty("user.home"), ".ugh"))
     application {
         Window(::exitApplication, rememberWindowState(size = DpSize(960.dp, 780.dp)), title = "Ugh!") {
-            App(bytes, problem, firstLevel = level?.minus(1))
+            App(bytes, problem, firstLevel = level?.minus(1), storage = storage)
         }
     }
 }
@@ -50,6 +52,24 @@ private fun option(args: Array<String>, name: String): String? {
 internal fun findExe(dir: File): File? {
     val files = dir.listFiles().orEmpty().filter { it.isFile }
     return UghImporter.FILE_NAMES.firstNotNullOfOrNull { name -> files.find { it.name.equals(name, ignoreCase = true) } }
+}
+
+internal class FileStorage(private val dir: File) : Storage {
+    override fun load(name: String): String? = try {
+        file(name).takeIf { it.isFile }?.readText()
+    } catch (_: IOException) {
+        null
+    }
+
+    override fun save(name: String, text: String) {
+        try {
+            dir.mkdirs()
+            file(name).writeText(text)
+        } catch (_: IOException) {
+        }
+    }
+
+    private fun file(name: String) = File(dir, "$name.txt")
 }
 
 private fun read(file: File): ByteArray? = try {

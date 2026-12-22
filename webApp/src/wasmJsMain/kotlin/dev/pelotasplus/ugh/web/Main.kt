@@ -24,6 +24,7 @@ import dev.pelotasplus.ugh.data.UghImporter
 import dev.pelotasplus.ugh.rules.Opening
 import dev.pelotasplus.ugh.ui.App
 import dev.pelotasplus.ugh.ui.Session
+import dev.pelotasplus.ugh.rules.Storage
 
 fun main() = findGame(UghImporter.FILE_NAMES, ::start)
 
@@ -37,7 +38,7 @@ private fun start(gameFile: ByteArray?) {
         document.body!!.appendChild(screen)
         var isShown by mutableStateOf(true)
         // Browsers allow no sound before the player's first key or click.
-        ComposeViewport(screen) { if (isShown) App(gameFile, pickFile = ::pickFile, session = session, opening = Opening.WAITS) }
+        ComposeViewport(screen) { if (isShown) App(gameFile, pickFile = ::pickFile, session = session, opening = Opening.WAITS, storage = BrowserStorage) }
         withCanvas { canvas ->
             canvas.focus()
             // Browsers take the graphics away from tabs in the background, and Compose would stay blank for good.
@@ -51,6 +52,15 @@ private fun start(gameFile: ByteArray?) {
         }
     }
     show()
+}
+
+/** Browsers can refuse it, for example in a private window. */
+private object BrowserStorage : Storage {
+    override fun load(name: String): String? = runCatching { window.localStorage.getItem("ugh.$name") }.getOrNull()
+
+    override fun save(name: String, text: String) {
+        runCatching { window.localStorage.setItem("ugh.$name", text) }
+    }
 }
 
 private fun whenVisible(action: () -> Unit) {

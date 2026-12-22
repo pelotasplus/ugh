@@ -77,6 +77,7 @@ internal fun GameScreen(data: GameData, play: Play) {
     val isPlaying = remember(frame) { game.world != null }
     val hasStone = remember(frame) { game.world?.crafts.orEmpty().map { it.hasStone } }
     val isTyping = remember(frame) { game.isTyping }
+    val hasSpace = remember(frame) { game.isTypingName }
 
     // Its buttons took the keyboard along.
     LaunchedEffect(isPaused) { focus.requestFocus() }
@@ -138,7 +139,7 @@ internal fun GameScreen(data: GameData, play: Play) {
                 TouchPadView(it, data, fingers, hasStone, Modifier.fillMaxSize())
                 PauseButton(data, keyboard::pause, Modifier.align(Alignment.TopEnd).then(belowPicture))
             }
-            if (isTyping && usesTouch) LetterPad(data, keyboard::type, Modifier.align(Alignment.TopCenter).then(belowPicture))
+            if (isTyping && usesTouch) LetterPad(data, hasSpace, keyboard::type, Modifier.align(Alignment.TopCenter).then(belowPicture))
             if (isPaused) PauseMenu(data, play.isMuted, keyboard::pause, play::mute, keyboard::quit, Modifier.align(Alignment.Center))
         }
     }

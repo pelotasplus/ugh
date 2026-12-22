@@ -11,6 +11,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.pelotasplus.ugh.data.UghImporter
 import dev.pelotasplus.ugh.ui.App
+import dev.pelotasplus.ugh.rules.Storage
+import java.io.File
 import java.io.IOException
 
 class MainActivity : ComponentActivity() {
@@ -18,6 +20,23 @@ class MainActivity : ComponentActivity() {
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { onFile(read(it)) }
+    }
+
+    private val storage = object : Storage {
+        private fun file(name: String) = File(filesDir, "$name.txt")
+
+        override fun load(name: String): String? = try {
+            file(name).takeIf { it.isFile }?.readText()
+        } catch (_: IOException) {
+            null
+        }
+
+        override fun save(name: String, text: String) {
+            try {
+                file(name).writeText(text)
+            } catch (_: IOException) {
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +49,7 @@ class MainActivity : ComponentActivity() {
         }
         val gameFile = UghImporter.FILE_NAMES.firstNotNullOfOrNull(::bundled)
         setContent {
-            App(gameFile, pickFile = { callback ->
+            App(gameFile, storage = storage, pickFile = { callback ->
                 onFile = callback
                 picker.launch(arrayOf("*/*"))
             })

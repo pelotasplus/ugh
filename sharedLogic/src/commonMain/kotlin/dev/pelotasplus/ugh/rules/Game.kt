@@ -43,7 +43,7 @@ enum class Opening { NONE, PLAYS, WAITS }
  *
  * With [firstLevel] the first game starts right there, without an [opening].
  *
- * Still missing from the original's flow: new high scores.
+ * [storage] keeps the high scores.
  */
 class Game(
     private val data: GameData,
@@ -51,6 +51,7 @@ class Game(
     private val classic: Boolean = false,
     private val clockSeconds: () -> Int = { 0 },
     private val opening: Opening = Opening.NONE,
+    private val storage: Storage? = null,
 ) {
     val picture = Framebuffer()
 
@@ -67,6 +68,12 @@ class Game(
     /** What the last [step] wants to be heard. The music goes on during a pause. */
     val sounds: List<SoundCue> get() = cues
     private val cues = mutableListOf<SoundCue>()
+
+    private var highScores = storage?.load(HIGH_SCORES)?.let { HighScores.parse(it, data.highScores.size) } ?: HighScores(data.highScores)
+        set(value) {
+            field = value
+            storage?.save(HIGH_SCORES, value.toText())
+        }
 
     // What the menu sets stays until the program ends.
     var players = 1
@@ -101,8 +108,11 @@ class Game(
     /** The world being played, if any. */
     val world: World? get() = (scene as? Play)?.world
 
-    /** The menu waits for a password. */
-    val isTyping: Boolean get() = (scene as? Menu)?.isTyping == true
+    /** The menu waits for a password, or the high scores for a name. */
+    val isTyping: Boolean get() = (scene as? Menu)?.isTyping == true || isTypingName
+
+    /** Only a name can have spaces. */
+    val isTypingName: Boolean get() = (scene as? NameEntry)?.isTyping == true
 
     /** The title picture stays until the player does something. */
     val isWaiting: Boolean get() = (scene as? Boot)?.isWaiting == true
@@ -193,10 +203,10 @@ class Game(
     private fun title(music: SoundId? = SoundId.MUSIC_TITLE): Scene = Cut(CutsceneId.TITLE, music, ::menu) { credits(0) }
 
     private fun credits(page: Int): Scene = Text(data.texts.credits(page), null, CREDITS_FRAMES, DARK_FRAMES, ::menu) {
-        if (page + 1 < Texts.CREDITS) credits(page + 1) else Cut(CutsceneId.CREDITS, onKey = ::menu, then = ::highScores)
+        if (page + 1 < Texts.CREDITS) credits(page + 1) else Cut(CutsceneId.CREDITS, onKey = ::menu) { showScores(::menu) }
     }
 
-    private fun highScores(): Scene = Text(data.texts.defaultScores(), null, SCORES_FRAMES, DARK_FRAMES, then = ::menu)
+    private fun showScores(then: () -> Scene): Scene = Text(data.texts.highScores(highScores.entries), null, SCORES_FRAMES, DARK_FRAMES, then = then)
 
     private fun menu(): Scene = Menu(withMusic = false)
 
@@ -271,6 +281,50 @@ class Game(
             val lines = menu.lines.filter { it.y != MENU_TOP + 4 * LINE && it.y != PASSWORD_ROW } + TextLine(shown, 0, PASSWORD_ROW)
             picture.clear()
             picture.drawTextScreen(data, menu.copy(lines = lines))
+        }
+    }
+
+    private fun gameOver(score: Int): Scene = Dark { if (highScores.rank(score) == null) title() else NameEntry(score) }
+
+    private inner class NameEntry(private val score: Int) : Scene {
+        override var brightness = 0
+        var isTyping = true
+            private set
+        private var name = ""
+        private var age = 0
+        private var blink = 0
+
+        override fun step(input: Input) {
+            if (age == 0) cues += SoundCue.Start(SoundId.MUSIC_ENDING)
+            if (++age <= DARK_FRAMES) return
+            if (isTyping) type(input.typed)
+            brightness = minOf(brightness + if (isTyping) TEXT_FADE else -TEXT_FADE, World.FULL_BRIGHTNESS)
+            draw()
+        }
+
+        override fun next() = if (!isTyping && brightness <= 0) showScores { Dark(::title) } else null
+
+        private fun type(keys: List<Char>) {
+            blink++
+            for (key in keys.map { it.uppercaseChar() }) when {
+                !isTyping -> return
+                key == Input.ENTER -> {
+                    isTyping = false
+                    highScores = highScores.with(name, score)
+                }
+                key == Input.BACKSPACE -> name = name.dropLast(1).also { blink = 0 }
+                HighScores.isAllowed(key) && name.length < HighScores.NAME_LENGTH -> {
+                    name += key
+                    blink = 0
+                }
+            }
+        }
+
+        private fun draw() {
+            val cursor = if (isTyping && name.length < HighScores.NAME_LENGTH && blink and 0x10 == 0) "?" else ""
+            val screen = data.texts.nameEntry()
+            picture.clear()
+            picture.drawTextScreen(data, screen.copy(lines = screen.lines + TextLine(name + cursor, 0, NAME_ROW)))
         }
     }
 
@@ -349,13 +403,13 @@ class Game(
         override fun next(): Scene? = if (world.isOver) Dark(::leave) else null
 
         private fun leave(): Scene = when {
-            world.isCleared && level == levels.lastIndex -> Cut(CutsceneId.ENDING, SoundId.MUSIC_ENDING) { Dark(::title) }
+            world.isCleared && level == levels.lastIndex -> Cut(CutsceneId.ENDING, SoundId.MUSIC_ENDING) { gameOver(world.score) }
             world.isCleared -> {
                 level++
                 getReady(world.score, world.lives, world.multiplier)
             }
             world.lives > 1 -> getReady(world.score, world.lives - 1)
-            else -> Text(data.texts.gameOver(), SoundId.JINGLE_GAME_OVER, GAME_OVER_FRAMES) { Dark(::title) }
+            else -> Text(data.texts.gameOver(), SoundId.JINGLE_GAME_OVER, GAME_OVER_FRAMES) { gameOver(world.score) }
         }
     }
 
@@ -382,6 +436,8 @@ class Game(
         private const val LINE = 16
         private const val PASSWORD_ROW = 176
         private const val PASSWORD_LENGTH = 20
+        private const val NAME_ROW = 160
         private const val NO_PASSWORD = "NONE"
+        private const val HIGH_SCORES = "highscores"
     }
 }
