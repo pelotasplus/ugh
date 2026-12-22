@@ -102,7 +102,7 @@ class Keyboard(private val onMute: () -> Unit = {}) {
 
     private companion object {
         const val PLAYERS = 2
-        val FUNCTIONS = listOf(Key.F1, Key.F2, Key.F3, Key.F4)
+        val FUNCTIONS = listOf(Key.F1, Key.F2, Key.F3, Key.F4, Key.F5)
 
         val ALONE = listOf(
             Layout(

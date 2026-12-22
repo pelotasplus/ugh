@@ -12,6 +12,7 @@ import dev.pelotasplus.ugh.data.CavemanType
 import dev.pelotasplus.ugh.data.GameData
 import dev.pelotasplus.ugh.data.LevelEnemy
 import dev.pelotasplus.ugh.rules.ActorState
+import dev.pelotasplus.ugh.rules.Difficulty
 import dev.pelotasplus.ugh.rules.EnemyState
 import dev.pelotasplus.ugh.rules.Keys
 import dev.pelotasplus.ugh.rules.World
@@ -25,7 +26,8 @@ internal class Replay(private val json: JsonObject) {
     val players = json.int("mode")
 
     fun world(data: GameData, clockSeconds: Int = 0) = World(
-        data, (if (players == 1) data.onePlayerLevels else data.teamLevels)[json.int("level")], players, json.int("difficulty"),
+        data, (if (players == 1) data.onePlayerLevels else data.teamLevels)[json.int("level")], players,
+        Difficulty.entries[json.int("difficulty")],
         classic = json["classic"]?.jsonPrimitive?.boolean ?: true, clockSeconds = clockSeconds,
     )
 

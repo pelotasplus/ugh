@@ -83,7 +83,7 @@ internal fun World.stepCraft(c: Craft) {
     val stop = sweep(c.y, row, target) { hitsWall(column, it) }
     c.y = stop ?: target
     c.row = c.y shr 5
-    val deadly = data.constants.crashImpact[difficulty]
+    val deadly = data.constants.crashImpact[difficulty.original]
     if (stop != null) {
         c.speedY = -c.speedY shr 1
         impact = maxOf(impact, abs(c.speedY shl 1))

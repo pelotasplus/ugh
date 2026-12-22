@@ -220,7 +220,7 @@ private fun World.ride(a: Actor) {
     a.y = (platforms[a.to].place.y - stats(a).height) * 32
     score += c.fare * multiplier
     deliveries++
-    if (a.hurry != 0 && multiplier < data.constants.multiplierCap[difficulty]) {
+    if (a.hurry != 0 && multiplier < data.constants.multiplierCap[difficulty.original]) {
         launch(HEART, c.x + 0x200, c.y + 0x140, 0, 0)
         play(SoundId.ITEM)
     }

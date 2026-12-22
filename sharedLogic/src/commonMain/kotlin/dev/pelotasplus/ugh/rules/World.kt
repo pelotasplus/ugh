@@ -21,7 +21,7 @@ class World(
     internal val data: GameData,
     val level: Level,
     val players: Int = 1,
-    internal val difficulty: Int = 1,
+    internal val difficulty: Difficulty = Difficulty.MEDIUM,
     score: Int = 0,
     lives: Int = 3,
     multiplier: Int = 1,

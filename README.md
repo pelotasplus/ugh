@@ -26,7 +26,7 @@ The menu and all levels are playable, alone and as a team, from the story to
 
 | Key | |
 |---|---|
-| F1..F4, or 1..4, or a click on the line | menu |
+| F1..F5, or 1..5, or a click on the line | menu |
 | arrows or keypad | fly |
 | space, Ctrl or keypad 0 | drop the stone |
 | P | pause (the music goes on, as in the original) |
@@ -46,10 +46,17 @@ Left alone, it shows the logo, the credits, the high scores and the menu in
 turn, as the original does. Any key or tap leads to the menu; in the original
 only Esc does.
 
-The high scores start with the original's. They are kept in `~/.ugh`, the app's
-own files (Android) or the browser's storage.
+The high scores start with the original's. They, the menu's settings and the
+furthest level of each mode are kept in `~/.ugh`, the app's own files (Android)
+or the browser's storage.
 
-Missing: joysticks (so the menu leaves out "F5: CONTROL OPTIONS").
+Ours in the menu, besides the original:
+
+- F5 goes on at the furthest level reached, with a new score and three lives, as
+  its password would.
+- It starts with EASY; the original starts with MEDIUM.
+
+Missing: joysticks, and with them the original's "F5: CONTROL OPTIONS".
 
 `Game(classic = true)` brings back three bugs of the original (`../ugh.chani`,
 THE CLASSIC SWITCH). Default: off. There is no setting for it yet.

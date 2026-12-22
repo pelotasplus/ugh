@@ -6,8 +6,13 @@ import dev.pelotasplus.ugh.data.TextLine
 import dev.pelotasplus.ugh.data.TextScreen
 import dev.pelotasplus.ugh.render.Framebuffer
 import dev.pelotasplus.ugh.render.drawTextScreen
+import dev.pelotasplus.ugh.rules.Difficulty
+import dev.pelotasplus.ugh.rules.Difficulty.EASY
+import dev.pelotasplus.ugh.rules.Difficulty.HARD
+import dev.pelotasplus.ugh.rules.Difficulty.MEDIUM
 import dev.pelotasplus.ugh.rules.Game
 import dev.pelotasplus.ugh.rules.Input
+import dev.pelotasplus.ugh.rules.Settings
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -18,7 +23,8 @@ import kotlin.test.assertTrue
 
 class MenuTest {
     private val data = Original.game
-    private val game = Game(data)
+    private val storage = MapStorage()
+    private var game = Game(data, storage = storage)
 
     private val heard = mutableListOf<SoundCue>()
 
@@ -42,9 +48,12 @@ class MenuTest {
         assertNotNull(game.world, "started")
     }
 
-    private fun shows(difficulty: Int, players: Int, password: String) {
-        val screen = data.texts.menu(difficulty, players - 1)
-        val lines = screen.lines.filter { it.y != 136 && it.y != 176 } + TextLine(password, 0, 176)
+    private fun shows(difficulty: Difficulty, players: Int, password: String, resume: Int? = null) {
+        val screen = data.texts.menu(difficulty.ordinal, players - 1)
+        val lines = screen.lines.filter { it.y != 136 && it.y != 176 } + listOfNotNull(
+            TextLine(password, 0, 176),
+            resume?.let { TextLine(" F5: RESUME LEVEL $it", 0, 136) },
+        )
         val expected = Framebuffer().apply { drawTextScreen(data, TextScreen(screen.waterRow, screen.hasTitle, lines)) }
         assertContentEquals(expected.pixels, game.picture.pixels)
     }
@@ -56,24 +65,63 @@ class MenuTest {
         step(39)
         assertEquals(0, game.brightness)
         ready()
-        shows(1, 1, "NONE")
+        shows(EASY, 1, "NONE")
         step(5000, Input(anyKey = true)) // no other key does anything
-        shows(1, 1, "NONE")
+        shows(EASY, 1, "NONE")
     }
 
     @Test
     fun choosesByKeyDigitAndTap() {
         ready()
         step(1, Input(function = 3))
-        shows(2, 1, "NONE")
+        shows(MEDIUM, 1, "NONE")
         type("3")
-        shows(0, 1, "NONE")
+        shows(HARD, 1, "NONE")
         step(1, Input(tap = 60 to 110))
-        shows(1, 1, "NONE")
+        shows(EASY, 1, "NONE")
         step(1, Input(tap = 60 to 125))
-        shows(1, 2, "NONE")
-        step(1, Input(tap = 60 to 145)) // the missing line F5
-        shows(1, 2, "NONE")
+        shows(EASY, 2, "NONE")
+        step(1, Input(tap = 60 to 145)) // nothing to resume
+        step(1, Input(function = 5))
+        step(100)
+        shows(EASY, 2, "NONE")
+    }
+
+    @Test
+    fun remembersSettingsAndTheFurthestLevelOfEachMode() {
+        ready()
+        step(1, Input(function = 3))
+        start()
+        game.world!!.isCleared = true
+        game.world!!.endAttempt()
+        step(400)
+
+        game = Game(data, storage = storage)
+        ready()
+        shows(MEDIUM, 1, "NONE", resume = 2)
+        step(1, Input(function = 4))
+        shows(MEDIUM, 2, "NONE")
+        step(1, Input(function = 4))
+        start() // from level 1 again
+        assertEquals("MEDIUM 1 1 0", storage.texts["settings"])
+
+        game = Game(data, storage = storage)
+        ready()
+        step(1, Input(tap = 60 to 145))
+        step(64 + 126 + 70)
+        step(1, Input(anyKey = true)) // get ready, no story
+        step(70)
+        assertEquals(data.onePlayerLevels[1], game.world!!.level)
+        assertEquals(listOf(0, 3), listOf(game.world!!.score, game.world!!.lives))
+    }
+
+    @Test
+    fun damagedSettingsAreForgottenAndLevelsStayInRange() {
+        for (bad in listOf("", "EASY", "EASY 3 0 0", "NONE 1 0 0", "EASY 1 -1 0", "EASY 1 0 0 0")) assertNull(Settings.parse(bad), bad)
+        assertEquals(Settings(HARD, 2, listOf(3, 4)), Settings.parse(Settings(HARD, 2, listOf(3, 4)).toText()))
+        game = Game(data, storage = MapStorage("settings" to "HARD 1 999 0"))
+        ready()
+        shows(HARD, 1, "NONE", resume = data.onePlayerLevels.size)
     }
 
     @Test
@@ -91,11 +139,11 @@ class MenuTest {
         step(1, Input(function = 2))
         assertTrue(game.isTyping)
         step(1)
-        shows(1, 2, "?")
+        shows(EASY, 2, "?")
         val level = data.teamLevels[5]
         type(level.password.lowercase() + "x- \b")
         step(16)
-        shows(1, 2, level.password)
+        shows(EASY, 2, level.password)
         type("\n")
         assertFalse(game.isTyping)
         assertNull(game.world)
@@ -109,7 +157,7 @@ class MenuTest {
         ready()
         step(1, Input(tap = 5 to 180))
         type("A".repeat(25) + "\n")
-        shows(1, 1, "A".repeat(20))
+        shows(EASY, 1, "A".repeat(20))
         start()
         assertEquals(data.onePlayerLevels[0], game.world!!.level)
     }
@@ -129,7 +177,7 @@ class MenuTest {
         step(250)
         step(1, Input(anyKey = true)) // title scene
         step(200)
-        shows(2, 1, "NONE")
+        shows(MEDIUM, 1, "NONE")
     }
 
     @Test
@@ -146,6 +194,6 @@ class MenuTest {
         step(250)
         step(1, Input(anyKey = true)) // title scene
         step(200)
-        shows(1, 1, data.onePlayerLevels.last().password)
+        shows(EASY, 1, data.onePlayerLevels.last().password, resume = data.onePlayerLevels.size)
     }
 }

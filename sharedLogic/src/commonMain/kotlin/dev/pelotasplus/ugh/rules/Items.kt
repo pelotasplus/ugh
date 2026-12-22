@@ -48,7 +48,7 @@ private fun World.lie(t: FlyingItem): Boolean {
     when (item.kind) {
         ItemKind.FUEL -> fuel = minOf(fuel + item.value, World.FULL_TANK)
         ItemKind.LIFE -> lives = minOf(lives + item.value, 99)
-        ItemKind.MULTIPLIER -> if (multiplier < data.constants.multiplierCap[difficulty]) multiplier++
+        ItemKind.MULTIPLIER -> if (multiplier < data.constants.multiplierCap[difficulty.original]) multiplier++
     }
     return false
 }

@@ -64,7 +64,7 @@ class InputTest {
         assertEquals(Keys(left = true), keyboard.take().keys[0])
         keyboard.clear()
         assertEquals(Keys.NONE, keyboard.take().keys[0])
-        assertFalse(keyboard.onKey(Key.F5, down = true))
+        assertFalse(keyboard.onKey(Key.F6, down = true))
     }
 
     @Test

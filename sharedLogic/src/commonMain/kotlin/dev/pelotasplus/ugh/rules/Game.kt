@@ -43,7 +43,7 @@ enum class Opening { NONE, PLAYS, WAITS }
  *
  * With [firstLevel] the first game starts right there, without an [opening].
  *
- * [storage] keeps the high scores.
+ * [storage] keeps the high scores and the menu's settings.
  */
 class Game(
     private val data: GameData,
@@ -74,16 +74,21 @@ class Game(
             field = value
             storage?.save(HIGH_SCORES, value.toText())
         }
-
-    // What the menu sets stays until the program ends.
-    var players = 1
-        private set
-    private var difficulty = 1
+    private var settings = storage?.load(SETTINGS)?.let(Settings::parse) ?: Settings()
+        set(value) {
+            if (field == value) return
+            field = value
+            storage?.save(SETTINGS, value.toText())
+        }
+    val players get() = settings.players
     private var password = ""
 
     private val levels get() = if (players == 2) data.teamLevels else data.onePlayerLevels
     private val renderer = LevelRenderer(data)
     private var level = firstLevel ?: 0
+
+    /** The furthest one, to go on from; 0 for none. */
+    private val reached get() = settings.reached[players - 1].coerceAtMost(levels.lastIndex)
     private var lastWaterRow = STORY_WATER_ROW
     private var hasPlayer = false // did anything during the opening
 
@@ -218,6 +223,7 @@ class Game(
         private var blink = 0
         private var idle = 0
         private var leaving = false
+        private var resumes = false
 
         /** Nobody plays: once more from the logo. */
         private var goesRound = false
@@ -235,7 +241,12 @@ class Game(
             draw()
         }
 
-        override fun next() = if (!leaving || brightness > 0) null else if (goesRound) title(music = null) else newGame()
+        override fun next() = when {
+            !leaving || brightness > 0 -> null
+            goesRound -> title(music = null)
+            resumes -> resume()
+            else -> newGame()
+        }
 
         private fun choose(input: Input) {
             val typed = input.typed.firstOrNull()
@@ -246,14 +257,18 @@ class Game(
                     blink = 0
                     password = ""
                 }
-                3 -> difficulty = (difficulty + 1) % data.texts.difficulties.size
-                4 -> players = 3 - players
+                3 -> settings = settings.copy(difficulty = Difficulty.entries.let { it[(settings.difficulty.ordinal + 1) % it.size] })
+                4 -> settings = settings.copy(players = 3 - players)
+                5 -> if (reached > 0) {
+                    resumes = true
+                    leaving = true
+                }
             }
         }
 
         /** The original's lines are easy to miss with a finger, so the password's two count as well. */
         private fun row(at: Pair<Int, Int>): Int? = when (at.second) {
-            in MENU_TOP until MENU_TOP + 4 * LINE -> (at.second - MENU_TOP) / LINE + 1
+            in MENU_TOP until MENU_TOP + 5 * LINE -> (at.second - MENU_TOP) / LINE + 1
             in PASSWORD_ROW - LINE until PASSWORD_ROW + LINE -> 2
             else -> null
         }
@@ -271,14 +286,20 @@ class Game(
         }
 
         private fun draw() {
-            val menu = data.texts.menu(difficulty, players - 1)
+            val menu = data.texts.menu(settings.difficulty.original, players - 1)
             val shown = when {
                 !isTyping -> password.ifEmpty { NO_PASSWORD }
                 password.length < PASSWORD_LENGTH && blink and 0x10 == 0 -> "$password?"
                 else -> password
             }
-            // TODO: line F5, control options, when there is anything but a keyboard to choose.
-            val lines = menu.lines.filter { it.y != MENU_TOP + 4 * LINE && it.y != PASSWORD_ROW } + TextLine(shown, 0, PASSWORD_ROW)
+            val lines = menu.lines.mapNotNull {
+                when (it.y) {
+                    // The original's control options. TODO: they need a place when there is anything but a keyboard to choose.
+                    MENU_TOP + 4 * LINE -> if (reached > 0) it.copy(text = RESUME + (reached + 1)) else null
+                    PASSWORD_ROW -> null
+                    else -> it
+                }
+            } + TextLine(shown, 0, PASSWORD_ROW)
             picture.clear()
             picture.drawTextScreen(data, menu.copy(lines = lines))
         }
@@ -331,8 +352,16 @@ class Game(
     /** As in the original an unknown password means level 1, without a word. */
     private fun newGame(): Scene {
         level = levels.indexOfFirst { it.password == password }.coerceAtLeast(0)
+        settings = settings.reaching(level)
         lastWaterRow = STORY_WATER_ROW
         return Cut(CutsceneId.STORY) { Dark(::getReady) }
+    }
+
+    /** Like typing the password, but without the story. */
+    private fun resume(): Scene {
+        level = reached
+        lastWaterRow = STORY_WATER_ROW
+        return Dark(::getReady)
     }
 
     /** Waits [dark] frames, fades in, stays for [frames] or until a key, which leads to [onKey], and fades out. */
@@ -406,6 +435,7 @@ class Game(
             world.isCleared && level == levels.lastIndex -> Cut(CutsceneId.ENDING, SoundId.MUSIC_ENDING) { gameOver(world.score) }
             world.isCleared -> {
                 level++
+                settings = settings.reaching(level)
                 getReady(world.score, world.lives, world.multiplier)
             }
             world.lives > 1 -> getReady(world.score, world.lives - 1)
@@ -415,7 +445,7 @@ class Game(
 
     private fun getReady(score: Int = 0, lives: Int = LIVES, multiplier: Int = 1): Scene =
         Text(data.texts.getReady(level + 1, levels[level]), SoundId.JINGLE_GET_READY, Int.MAX_VALUE) {
-            Play(World(data, levels[level], players, difficulty, score, lives, multiplier, classic, clockSeconds(), lastWaterRow))
+            Play(World(data, levels[level], players, settings.difficulty, score, lives, multiplier, classic, clockSeconds(), lastWaterRow))
         }
 
     companion object {
@@ -438,6 +468,8 @@ class Game(
         private const val PASSWORD_LENGTH = 20
         private const val NAME_ROW = 160
         private const val NO_PASSWORD = "NONE"
+        private const val RESUME = " F5: RESUME LEVEL "
         private const val HIGH_SCORES = "highscores"
+        private const val SETTINGS = "settings"
     }
 }
