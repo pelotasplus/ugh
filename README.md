@@ -41,7 +41,7 @@ On a touch screen, buttons appear with the first touch and go with the first key
 It opens with the original's four pictures; on the web the last one waits for a
 click, since browsers allow no sound before it.
 
-Missing: title scene, story, credits, ending, high scores, joysticks (so the menu
+Missing: story, credits, ending, high scores, joysticks (so the menu
 leaves out "F5: CONTROL OPTIONS").
 
 `Game(classic = true)` brings back three bugs of the original (`../ugh.chani`,

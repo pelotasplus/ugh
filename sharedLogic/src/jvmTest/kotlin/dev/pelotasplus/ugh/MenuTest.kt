@@ -119,6 +119,8 @@ class MenuTest {
         assertFalse(game.isPaused)
         step(400)
         step(1, Input(anyKey = true)) // bad luck
+        step(100)
+        step(1, Input(anyKey = true)) // title scene
         step(200)
         shows(2, 1, "NONE")
     }
@@ -131,7 +133,9 @@ class MenuTest {
         start()
         game.world!!.isCleared = true
         game.world!!.endAttempt()
-        step(500)
+        step(400)
+        step(1, Input(anyKey = true)) // title scene
+        step(200)
         shows(1, 1, data.onePlayerLevels.last().password)
     }
 }

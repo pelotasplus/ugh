@@ -5,17 +5,14 @@ import dev.pelotasplus.ugh.data.LevelEnemy
 import dev.pelotasplus.ugh.rules.Rain
 import dev.pelotasplus.ugh.rules.World
 
-private const val HEIGHT = 192
 private const val RAIN_COLOR: Byte = 0x5B
-private const val WATER_FRAMES = 7
 
 /** Draws a [World] the way the original does. Call [draw] once after each step. */
 class LevelRenderer(private val data: GameData) {
-    private val scene = Framebuffer(320, HEIGHT)
-    private val background = Framebuffer(320, HEIGHT)
+    private val scene = Framebuffer(320, SCENE_HEIGHT)
+    private val background = Framebuffer(320, SCENE_HEIGHT)
     private var backgroundOf: Pair<Int, Int>? = null
-    private var waterFrame = 0
-    private var waterTimer = 0
+    private val waterLine = WaterLine(data)
 
     fun draw(world: World, out: Framebuffer) {
         world.beforeDrawing()
@@ -40,19 +37,15 @@ class LevelRenderer(private val data: GameData) {
         for (a in world.actors) if (a.sprite >= 0) put(a.bubble, a.x + 11 * 32, a.y - 13 * 32)
         world.rain?.let { drawRain(it, water) }
 
-        if (--waterTimer < 0) {
-            waterTimer = WATER_FRAMES - 1
-            waterFrame = (waterFrame + 2) % 3
-        }
-        scene.drawWaterLine(data, water, waterFrame)
+        waterLine.draw(scene, water)
         scene.pixels.copyInto(out.pixels)
     }
 
     private fun drawRain(rain: Rain, water: Int) {
-        for (i in 0..minOf(water, HEIGHT)) {
+        for (i in 0..minOf(water, SCENE_HEIGHT)) {
             val x = rain.x(i)
             val y = rain.y(i)
-            if (x < scene.width && y < HEIGHT) scene.pixels[y * scene.width + x] = RAIN_COLOR
+            if (x < scene.width && y < SCENE_HEIGHT) scene.pixels[y * scene.width + x] = RAIN_COLOR
         }
     }
 }

@@ -24,8 +24,8 @@ class OpeningTest {
         assertEquals(256, brightness)
     }
 
-    /** The next step starts the menu's music. */
-    private fun Game.isAtMenu() {
+    /** The next step starts the music and the scene with the logo. */
+    private fun Game.isAtTitleScene() {
         assertSame(data.palette, palette)
         step(Input())
         assertEquals(listOf<SoundCue>(SoundCue.Start(SoundId.MUSIC_TITLE)), sounds)
@@ -46,7 +46,7 @@ class OpeningTest {
             game.steps(64)
             assertEquals(0, game.brightness)
         }
-        game.isAtMenu()
+        game.isAtTitleScene()
     }
 
     @Test
@@ -58,7 +58,7 @@ class OpeningTest {
         game.shows(1)
         game.step(Input(anyKey = true, quit = true))
         game.steps(63)
-        game.isAtMenu()
+        game.isAtTitleScene()
     }
 
     @Test
@@ -72,7 +72,22 @@ class OpeningTest {
         game.step(key)
         assertFalse(game.isWaiting)
         game.steps(63)
-        game.isAtMenu()
+        game.isAtTitleScene()
+    }
+
+    @Test
+    fun givingUpLeadsToTheWaitingTitleButNotPastIt() {
+        val game = Game(data, opening = Opening.WAITS)
+        val escape = Input(anyKey = true, quit = true)
+        game.step(escape)
+        game.steps(64)
+        game.shows(3)
+        game.step(escape)
+        game.steps(100)
+        assertTrue(game.isWaiting)
+        game.step(key)
+        game.steps(63)
+        game.isAtTitleScene()
     }
 
     @Test
@@ -84,6 +99,24 @@ class OpeningTest {
         game.shows(3)
         assertFalse(game.isWaiting)
         game.steps(420 + 64)
-        game.isAtMenu()
+        game.isAtTitleScene()
+    }
+
+    @Test
+    fun theLogoSceneLeadsToTheMenuWithTheMusicGoingOn() {
+        for (skips in listOf(false, true)) {
+            val game = Game(data, opening = Opening.PLAYS)
+            game.step(Input(quit = true))
+            game.isAtTitleScene()
+            if (skips) game.steps(100)
+            game.step(if (skips) key else Input())
+            repeat(if (skips) 64 + 41 + 64 else 621 + 64 + 41 + 64) {
+                game.step(Input())
+                assertTrue(game.sounds.isEmpty())
+            }
+            assertEquals(256, game.brightness)
+            game.step(Input(function = 1))
+            assertEquals(252, game.brightness, "the menu listens")
+        }
     }
 }
