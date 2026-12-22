@@ -33,3 +33,4 @@ plugins {
 }
 
 include(":sharedLogic")
+include(":sharedUI")
