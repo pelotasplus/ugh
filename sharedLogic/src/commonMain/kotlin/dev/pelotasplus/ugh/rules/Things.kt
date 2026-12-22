@@ -40,7 +40,7 @@ class Craft(internal val index: Int, x: Int, y: Int) {
     var sign = 0; internal set
     var fare = 0; internal set
     var minFare = 0; internal set
-    var sprite = 0xDA + 6 * index; internal set
+    var sprite = sprite(index); internal set
     internal var thrust = 0
     internal var rotor = -1
     internal var keys = Keys.NONE
@@ -49,6 +49,9 @@ class Craft(internal val index: Int, x: Int, y: Int) {
     val hasStone get() = cargo == STONE_CARGO
 
     companion object {
+        /** With a still rotor. */
+        internal fun sprite(player: Int) = 0xDA + 6 * player
+
         const val STONE_CARGO = 4
     }
 }

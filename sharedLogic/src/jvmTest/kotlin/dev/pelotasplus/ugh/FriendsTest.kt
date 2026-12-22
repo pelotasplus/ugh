@@ -93,6 +93,11 @@ class FriendsTest {
     }
 
     @Test
+    fun getReadyHasRoomForTheDifficulty() {
+        for (l in data.teamLevels) for (t in data.texts.getReady(1, l).lines) assertTrue(t.y !in 113..143, "$t")
+    }
+
+    @Test
     fun namesFitTheGamesLetters() {
         assertEquals(listOf("LOOKING FOR A", "FRIEND..."), rockLines("Looking for a friend...", 19))
         assertEquals(listOf("SAM'S ONEPLUS 7T", "A B"), rockLines("Sam's OnePlus 7T\n\na_b {}"))

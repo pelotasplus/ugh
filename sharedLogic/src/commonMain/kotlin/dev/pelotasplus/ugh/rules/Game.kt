@@ -243,11 +243,11 @@ class Game(
      */
     private fun title(music: SoundId? = SoundId.MUSIC_TITLE): Scene = Cut(CutsceneId.TITLE, music, ::menu) { credits(0) }
 
-    private fun credits(page: Int): Scene = Text(data.texts.credits(page), null, CREDITS_FRAMES, DARK_FRAMES, ::menu) {
+    private fun credits(page: Int): Scene = Text(data.texts.credits(page), null, null, CREDITS_FRAMES, DARK_FRAMES, ::menu) {
         if (page + 1 < Texts.CREDITS) credits(page + 1) else Cut(CutsceneId.CREDITS, onKey = ::menu) { showScores(::menu) }
     }
 
-    private fun showScores(then: () -> Scene): Scene = Text(data.texts.highScores(highScores.entries), null, SCORES_FRAMES, DARK_FRAMES, then = then)
+    private fun showScores(then: () -> Scene): Scene = Text(data.texts.highScores(highScores.entries), null, null, SCORES_FRAMES, DARK_FRAMES, then = then)
 
     private fun menu(): Scene = Menu(withMusic = false)
 
@@ -470,6 +470,7 @@ class Game(
     /** Waits [dark] frames, fades in, stays for [frames] or until a key, which leads to [onKey], and fades out. */
     private inner class Text(
         text: TextScreen,
+        craft: Int?, // whose to show
         private val jingle: SoundId?,
         private val frames: Int,
         private val dark: Int = 0,
@@ -485,6 +486,7 @@ class Game(
         init {
             picture.clear()
             picture.drawTextScreen(data, text)
+            craft?.let { picture.draw(data.sprites[Craft.sprite(it)], CRAFT_X, CRAFT_ROW) }
         }
 
         override fun step(input: Input) {
@@ -543,15 +545,15 @@ class Game(
                 getReady(world.score, world.lives, world.multiplier)
             }
             world.lives > 1 -> getReady(world.score, world.lives - 1)
-            else -> Text(data.texts.gameOver(), SoundId.JINGLE_GAME_OVER, GAME_OVER_FRAMES) { gameOver(world.score) }
+            else -> Text(data.texts.gameOver(), null, SoundId.JINGLE_GAME_OVER, GAME_OVER_FRAMES) { gameOver(world.score) }
         }
     }
 
     private fun getReady(score: Int = 0, lives: Int = LIVES, multiplier: Int = 1): Scene {
         this.score = score
         val screen = data.texts.getReady(level + 1, levels[level])
-        val you = pair?.let { listOf(centred("YOU ARE PLAYER ${it.me + 1}", YOU_ROW)) }.orEmpty()
-        return Text(screen.copy(lines = you + screen.lines), SoundId.JINGLE_GET_READY, Int.MAX_VALUE) {
+        val you = pair?.let { listOf(centred("YOU ARE PLAYER ${it.me + 1}", YOU_ROW), centred(difficulty.name.replace('_', ' '), DIFFICULTY_ROW)) }
+        return Text(screen.copy(lines = you.orEmpty() + screen.lines), pair?.me, SoundId.JINGLE_GET_READY, Int.MAX_VALUE) {
             val clock = pair?.let { it.together.seed + attempts++ } ?: clockSeconds()
             Play(World(data, levels[level], players, difficulty, score, lives, multiplier, classic, clock, lastWaterRow))
         }
@@ -578,6 +580,9 @@ class Game(
         private const val YES_ROW = 136
         private const val NO_ROW = 160
         private const val YOU_ROW = 8
+        private const val DIFFICULTY_ROW = 128
+        private const val CRAFT_X = 32
+        private const val CRAFT_ROW = 28
         private const val TWO_PHONES = " F4: TWO PHONES"
         private const val PASSWORD_LENGTH = 20
         private const val NAME_ROW = 160
