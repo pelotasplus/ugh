@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import dev.pelotasplus.ugh.rules.Keys
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -142,5 +143,15 @@ class InputTest {
         assertTrue(at(1, TouchKey.UP).x < at(0, TouchKey.LEFT).x, "player 2 is on the left")
         val keys = pad.keys(listOf(at(0, TouchKey.LEFT), at(0, TouchKey.UP), at(1, TouchKey.FIRE)))
         assertEquals(listOf(Keys(left = true, up = true), Keys(fire = true)), keys)
+    }
+
+    @Test
+    fun fewerRowsFillTheHeightAndStayCentred() {
+        val wide = CanvasMapping.destRect(2772f, 1240f, rows = 192)
+        assertEquals(listOf(0f, 1240f), listOf(wide.top, wide.bottom))
+        assertTrue(abs(wide.left - (2772 - wide.right)) <= 1)
+        assertEquals(96, CanvasMapping.toGame(1386f, 620f, 2772f, 1240f, rows = 192)?.second)
+        val upright = CanvasMapping.destRect(400f, 800f, rows = 192)
+        assertEquals(listOf(0f, 256f, 400f, 544f), listOf(upright.left, upright.top, upright.right, upright.bottom))
     }
 }

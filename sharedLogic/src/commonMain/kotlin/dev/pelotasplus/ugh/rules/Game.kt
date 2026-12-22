@@ -11,6 +11,7 @@ import dev.pelotasplus.ugh.render.CutsceneRenderer
 import dev.pelotasplus.ugh.render.Framebuffer
 import dev.pelotasplus.ugh.render.Hud
 import dev.pelotasplus.ugh.render.LevelRenderer
+import dev.pelotasplus.ugh.render.SCENE_HEIGHT
 import dev.pelotasplus.ugh.render.drawTextScreen
 
 /** What the player did since the last step. */
@@ -54,6 +55,9 @@ class Game(
     private val storage: Storage? = null,
 ) {
     val picture = Framebuffer()
+
+    /** Rows of [picture] in use, from the top: only a level's status line and the opening need the last ones. */
+    val rows: Int get() = if (scene is Play || scene is Boot) picture.height else SCENE_HEIGHT
 
     /** The pictures of the opening have their own. */
     var palette = data.palette

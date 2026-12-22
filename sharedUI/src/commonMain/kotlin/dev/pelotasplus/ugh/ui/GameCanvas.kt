@@ -21,15 +21,15 @@ expect fun uploadPixels(argb: IntArray, width: Int, height: Int): ImageBitmap
  * Bump [frameVersion] when the framebuffer or palette changed in place.
  */
 @Composable
-fun GameCanvas(framebuffer: Framebuffer, palette: Palette, modifier: Modifier = Modifier, frameVersion: Long = 0L) {
+fun GameCanvas(framebuffer: Framebuffer, palette: Palette, modifier: Modifier = Modifier, frameVersion: Long = 0L, rows: Int = framebuffer.height) {
     val image = remember(framebuffer, palette, frameVersion) { uploadPixels(framebuffer.toArgb(palette), framebuffer.width, framebuffer.height) }
     Canvas(modifier) {
         drawRect(Color.Black)
-        val dst = CanvasMapping.destRect(size.width, size.height)
+        val dst = CanvasMapping.destRect(size.width, size.height, rows)
         if (dst.isEmpty) return@Canvas
         drawImage(
             image,
-            srcSize = IntSize(framebuffer.width, framebuffer.height),
+            srcSize = IntSize(framebuffer.width, rows),
             dstOffset = IntOffset(dst.left.toInt(), dst.top.toInt()),
             dstSize = IntSize(dst.width.toInt(), dst.height.toInt()),
             filterQuality = FilterQuality.None,

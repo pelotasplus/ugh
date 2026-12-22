@@ -200,4 +200,19 @@ class MenuTest {
         step(200)
         shows(EASY, 1, data.onePlayerLevels.last().password, resume = data.onePlayerLevels.size)
     }
+
+    @Test
+    fun onlyLevelsUseTheLastRows() {
+        repeat(30_000) { // logo, credits, high scores and the menu again
+            game.step(Input(typed = if (it == 200) listOf('c') else emptyList()))
+            assertEquals(192, game.rows)
+            assertTrue((192 * 320 until 200 * 320).all { p -> game.picture.pixels[p].toInt() == 0 }, "frame $it")
+        }
+        game = Game(data, firstLevel = 0)
+        step(200)
+        assertEquals(192, game.rows)
+        step(1, Input(anyKey = true))
+        step(100)
+        assertEquals(200, game.rows)
+    }
 }

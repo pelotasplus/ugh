@@ -6,23 +6,24 @@ import kotlin.math.roundToInt
 
 /** The 4:3 letterbox [GameCanvas] draws into, and host pixels -> game pixels. */
 object CanvasMapping {
-    /** Whole-pixel image rect inside a [w]x[h] canvas; empty when too small. */
-    fun destRect(w: Float, h: Float): Rect {
-        val scale = minOf(w / 4f, h / 3f)
+    /** Whole-pixel rect of the image's first [rows] inside a [w]x[h] canvas; empty when too small. */
+    fun destRect(w: Float, h: Float, rows: Int = HEIGHT): Rect {
+        val high = 3f * rows / HEIGHT
+        val scale = minOf(w / 4f, h / high)
         val dw = (4f * scale).roundToInt()
-        val dh = (3f * scale).roundToInt()
+        val dh = (high * scale).roundToInt()
         if (dw < 1 || dh < 1) return Rect.Zero
         val left = ((w - 4f * scale) / 2f).roundToInt().toFloat()
-        val top = ((h - 3f * scale) / 2f).roundToInt().toFloat()
+        val top = ((h - high * scale) / 2f).roundToInt().toFloat()
         return Rect(left, top, left + dw, top + dh)
     }
 
     /** Game pixel under ([px], [py]), or null outside the image. */
-    fun toGame(px: Float, py: Float, w: Float, h: Float): Pair<Int, Int>? {
-        val r = destRect(w, h)
+    fun toGame(px: Float, py: Float, w: Float, h: Float, rows: Int = HEIGHT): Pair<Int, Int>? {
+        val r = destRect(w, h, rows)
         if (r.isEmpty || px < r.left || py < r.top || px >= r.right || py >= r.bottom) return null
         val x = floor((px - r.left) * WIDTH / r.width).toInt().coerceAtMost(WIDTH - 1)
-        val y = floor((py - r.top) * HEIGHT / r.height).toInt().coerceAtMost(HEIGHT - 1)
+        val y = floor((py - r.top) * rows / r.height).toInt().coerceAtMost(rows - 1)
         return x to y
     }
 

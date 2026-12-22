@@ -70,6 +70,7 @@ internal fun GameScreen(data: GameData, play: Play) {
     val brightness = remember(frame) { game.brightness }
     val colors = remember(frame) { game.palette }
     val players = remember(frame) { game.players }
+    val rows = remember(frame) { game.rows }
     val isWaiting = remember(frame) { game.isWaiting && frame / BLINK_STEPS % 2 == 0L }
     val isPaused = remember(frame) { game.isPaused }
     val isPlaying = remember(frame) { game.world != null }
@@ -96,7 +97,7 @@ internal fun GameScreen(data: GameData, play: Play) {
     ) {
         val size = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val canvas by rememberUpdatedState(size)
-        val shown = CanvasMapping.destRect(size.width, size.height)
+        val shown = CanvasMapping.destRect(size.width, size.height, rows)
         val density = LocalDensity.current.density
         val pad = remember(size, density, players) { TouchPad(size, density, players) }
         val activePad by rememberUpdatedState(pad.takeIf { usesTouch && isPlaying && !isPaused })
@@ -114,7 +115,7 @@ internal fun GameScreen(data: GameData, play: Play) {
                             if (isPausedNow) {
                                 keyboard.pause() // beside the menu: goes on
                             } else if (activePad?.buttonAt(c.position) == null) {
-                                keyboard.onTap(CanvasMapping.toGame(c.position.x, c.position.y, canvas.width, canvas.height))
+                                keyboard.onTap(CanvasMapping.toGame(c.position.x, c.position.y, canvas.width, canvas.height, game.rows))
                             }
                         }
                         fingers = event.changes.filter { it.type == PointerType.Touch && it.pressed && !it.isConsumed }.map { it.position }
@@ -124,7 +125,7 @@ internal fun GameScreen(data: GameData, play: Play) {
             },
         ) {
             val palette = remember(colors, brightness) { colors.dimmed(brightness) }
-            GameCanvas(game.picture, palette, Modifier.fillMaxSize(), frame)
+            GameCanvas(game.picture, palette, Modifier.fillMaxSize(), frame, rows)
             if (isWaiting) {
                 val pixel = (shown.width / 320 / density).dp
                 StartHint(data, pixel, Modifier.align(Alignment.TopCenter).padding(top = (shown.top / density).dp + pixel * 8))
