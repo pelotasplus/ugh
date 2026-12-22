@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.pelotasplus.ugh.data.ImportException
 import dev.pelotasplus.ugh.data.UghImporter
+import dev.pelotasplus.ugh.rules.Opening
 
 /**
  * [gameFile] is the player's ugh.exe if the platform found it, else [problem] says why not.
@@ -38,6 +39,7 @@ fun App(
     pickFile: ((onFile: (ByteArray?) -> Unit) -> Unit)? = null,
     firstLevel: Int? = null,
     session: Session? = null,
+    opening: Opening = Opening.PLAYS,
 ) {
     val current = remember(session) { session ?: Session() }
     DisposableEffect(current) { onDispose { if (session == null) current.close() } }
@@ -56,7 +58,7 @@ fun App(
         Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(), Alignment.Center) {
             when (val g = current.data) {
                 null -> Setup(error, pickFile?.let { pick -> { pick(::open) } })
-                else -> GameScreen(g, remember(current, g) { current.play(g, firstLevel?.coerceIn(g.onePlayerLevels.indices)) })
+                else -> GameScreen(g, remember(current, g) { current.play(g, firstLevel?.coerceIn(g.onePlayerLevels.indices), opening) })
             }
         }
     }

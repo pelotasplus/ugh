@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import dev.pelotasplus.ugh.data.GameData
 import dev.pelotasplus.ugh.rules.Game
 
@@ -69,7 +70,9 @@ internal fun GameScreen(data: GameData, play: Play) {
     var usesTouch by remember { mutableStateOf(false) }
     var fingers by remember { mutableStateOf(emptyList<Offset>()) }
     val brightness = remember(frame) { game.brightness }
+    val colors = remember(frame) { game.palette }
     val players = remember(frame) { game.players }
+    val isWaiting = remember(frame) { game.isWaiting && frame / BLINK_STEPS % 2 == 0L }
     val isPaused = remember(frame) { game.isPaused }
     val isPlaying = remember(frame) { game.world != null }
     val hasStone = remember(frame) { game.world?.crafts.orEmpty().map { it.hasStone } }
@@ -123,9 +126,14 @@ internal fun GameScreen(data: GameData, play: Play) {
                 }
             },
         ) {
-            val palette = remember(data, brightness) { data.palette.dimmed(brightness) }
+            val palette = remember(colors, brightness) { colors.dimmed(brightness) }
             val picture = if (isUpright) Modifier.fillMaxWidth().aspectRatio(4f / 3f) else Modifier.fillMaxSize()
             GameCanvas(game.picture, palette, picture, frame)
+            if (isWaiting) {
+                val shown = CanvasMapping.destRect(canvas.width, canvas.height)
+                val pixel = (shown.width / 320 / density).dp
+                StartHint(data, pixel, Modifier.align(Alignment.TopCenter).padding(top = (shown.top / density).dp + pixel * 8))
+            }
             activePad?.let {
                 TouchPadView(it, data, fingers, hasStone, Modifier.fillMaxSize())
                 PauseButton(data, keyboard::pause, Modifier.align(Alignment.TopEnd).then(belowPicture))
@@ -135,3 +143,5 @@ internal fun GameScreen(data: GameData, play: Play) {
         }
     }
 }
+
+private const val BLINK_STEPS = 40

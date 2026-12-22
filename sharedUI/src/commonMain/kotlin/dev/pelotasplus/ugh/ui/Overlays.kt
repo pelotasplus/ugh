@@ -87,6 +87,11 @@ internal fun PauseMenu(
 }
 
 @Composable
+internal fun StartHint(data: GameData, pixel: Dp, modifier: Modifier = Modifier) {
+    Picture(data, remember(data) { rockText(data, "CLICK TO START") }, pixel, modifier)
+}
+
+@Composable
 internal fun PauseButton(data: GameData, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier.padding(8.dp).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))

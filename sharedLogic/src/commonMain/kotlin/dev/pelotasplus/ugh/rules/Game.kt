@@ -31,21 +31,29 @@ class Input(
     }
 }
 
+/** What comes before the first menu: nothing, or the four pictures. [WAITS] holds the last one for the player. */
+enum class Opening { NONE, PLAYS, WAITS }
+
 /**
  * From the menu through the levels to "bad luck", and again. Call [step]
- * [STEPS_PER_SECOND] times a second, play its [sounds], then show [picture] at [brightness].
+ * [STEPS_PER_SECOND] times a second, play its [sounds], then show [picture] in [palette] at [brightness].
  *
- * With [firstLevel] the first game starts right there.
+ * With [firstLevel] the first game starts right there, without an [opening].
  *
- * Still missing from the original's flow: title, credits, story, high scores, ending.
+ * Still missing from the original's flow: title scene, credits, story, high scores, ending.
  */
 class Game(
     private val data: GameData,
     firstLevel: Int? = null,
     private val classic: Boolean = false,
     private val clockSeconds: () -> Int = { 0 },
+    private val opening: Opening = Opening.NONE,
 ) {
     val picture = Framebuffer()
+
+    /** The pictures of the opening have their own. */
+    var palette = data.palette
+        private set
 
     /** 0..256. */
     var brightness = 0
@@ -67,7 +75,12 @@ class Game(
     private val renderer = LevelRenderer(data)
     private var level = firstLevel ?: 0
     private var lastWaterRow = STORY_WATER_ROW
-    private var scene: Scene = if (firstLevel == null) Menu() else getReady()
+    private var hasPlayer = false // did anything during the opening
+    private var scene: Scene = when {
+        firstLevel != null -> getReady()
+        opening != Opening.NONE -> Boot(0)
+        else -> Menu()
+    }
 
     fun step(input: Input) {
         cues.clear()
@@ -85,12 +98,52 @@ class Game(
     /** The menu waits for a password. */
     val isTyping: Boolean get() = (scene as? Menu)?.isTyping == true
 
+    /** The title picture stays until the player does something. */
+    val isWaiting: Boolean get() = (scene as? Boot)?.isWaiting == true
+
     private interface Scene {
         val brightness: Int
         fun step(input: Input)
 
         /** The scene to go on with, or null while this one lasts. */
         fun next(): Scene?
+    }
+
+    /** Boot picture [number]: a key goes on to the next, giving up skips them all. They have no sound. */
+    private inner class Boot(private val number: Int) : Scene {
+        override var brightness = 0
+        private val shown = data.pictures[number]
+        private var held = 0
+        private var leaving = false
+        private var skipping = false
+        private val isHeld = number == data.pictures.lastIndex && opening == Opening.WAITS && !hasPlayer
+        val isWaiting get() = isHeld && !leaving && brightness == World.FULL_BRIGHTNESS
+
+        init {
+            shown.pixels.copyInto(picture.pixels)
+            palette = shown.palette
+        }
+
+        override fun step(input: Input) {
+            if (input.anyKey || input.quit) {
+                hasPlayer = true
+                leaving = true
+            }
+            if (input.quit) skipping = true
+            if (leaving) brightness -= TEXT_FADE
+            else if (brightness < World.FULL_BRIGHTNESS) brightness += TEXT_FADE
+            else if (++held >= shown.holdFrames && !isHeld) leaving = true
+        }
+
+        override fun next(): Scene? = when {
+            !leaving || brightness > 0 -> null
+            skipping || number == data.pictures.lastIndex -> {
+                picture.clear()
+                palette = data.palette
+                Menu()
+            }
+            else -> Boot(number + 1)
+        }
     }
 
     private inner class Menu : Scene {

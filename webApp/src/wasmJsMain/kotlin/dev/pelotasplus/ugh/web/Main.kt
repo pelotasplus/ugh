@@ -21,6 +21,7 @@ import org.w3c.xhr.ARRAYBUFFER
 import org.w3c.xhr.XMLHttpRequest
 import org.w3c.xhr.XMLHttpRequestResponseType
 import dev.pelotasplus.ugh.data.UghImporter
+import dev.pelotasplus.ugh.rules.Opening
 import dev.pelotasplus.ugh.ui.App
 import dev.pelotasplus.ugh.ui.Session
 
@@ -35,7 +36,8 @@ private fun start(gameFile: ByteArray?) {
         screen.style.height = "100%"
         document.body!!.appendChild(screen)
         var isShown by mutableStateOf(true)
-        ComposeViewport(screen) { if (isShown) App(gameFile, pickFile = ::pickFile, session = session) }
+        // Browsers allow no sound before the player's first key or click.
+        ComposeViewport(screen) { if (isShown) App(gameFile, pickFile = ::pickFile, session = session, opening = Opening.WAITS) }
         withCanvas { canvas ->
             canvas.focus()
             // Browsers take the graphics away from tabs in the background, and Compose would stay blank for good.
