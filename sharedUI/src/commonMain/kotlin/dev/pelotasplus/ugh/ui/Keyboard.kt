@@ -114,21 +114,22 @@ class Keyboard(private val onMute: () -> Unit = {}) {
             ),
         )
 
-        // The original's keys, and Enter and space: laptops have no right Ctrl, and browsers close the tab on Ctrl W.
+        // The original has W Z A S for player 2 and only Ctrl or the keypad for stones. Laptops have no right Ctrl, and
+        // browsers close the tab on Ctrl W.
         val TEAM = listOf(
             Layout(
                 setOf(Key.DirectionUp),
                 setOf(Key.DirectionDown),
                 setOf(Key.DirectionLeft),
                 setOf(Key.DirectionRight),
-                setOf(Key.CtrlRight, Key.NumPad0, Key.Enter),
+                setOf(Key.Enter, Key.CtrlRight, Key.NumPad0),
             ),
             Layout(
                 setOf(Key.W, Key.NumPad8),
-                setOf(Key.Z, Key.NumPad2),
+                setOf(Key.S, Key.NumPad2),
                 setOf(Key.A, Key.NumPad4),
-                setOf(Key.S, Key.NumPad6),
-                setOf(Key.CtrlLeft, Key.NumPadEnter, Key.Spacebar),
+                setOf(Key.D, Key.NumPad6),
+                setOf(Key.Spacebar, Key.CtrlLeft, Key.NumPadEnter),
             ),
         )
 

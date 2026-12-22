@@ -33,9 +33,15 @@ The menu and all levels are playable, alone and as a team, from the story to
 | M | sound on, off |
 | Esc | give up |
 
-Team mode uses the original's keys: arrows with right Ctrl or keypad 0, and
-W Z A S (up, down, left, right) or the keypad with left Ctrl or keypad Enter.
-Ours besides: Enter drops player 1's stone, space player 2's.
+In team mode:
+
+| | Fly | Drop the stone |
+|---|---|---|
+| Player 1 | arrows | Enter (or right Ctrl, keypad 0) |
+| Player 2 | W A S D (or keypad) | space (or left Ctrl, keypad Enter) |
+
+The original has W Z A S for up, down, left and right, and only the Ctrl and
+keypad keys for the stone. In a browser, left Ctrl with W closes the tab.
 
 On a touch screen, buttons appear with the first touch and go with the first key.
 

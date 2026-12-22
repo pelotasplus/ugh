@@ -95,6 +95,17 @@ class InputTest {
     }
 
     @Test
+    fun arrowsAndEnterAgainstWasdAndSpace() {
+        fun pressed(keys: List<Key>) = Keyboard().apply { keys.forEach { onKey(it, down = true) } }.take(2).keys
+        val all = Keys(up = true, down = true, left = true, right = true, fire = true)
+        val arrows = listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+        assertEquals(listOf(all, Keys.NONE), pressed(arrows + Key.Enter))
+        assertEquals(listOf(Keys.NONE, all), pressed(listOf(Key.W, Key.A, Key.S, Key.D, Key.Spacebar)))
+        assertEquals(listOf(Keys.NONE, Keys(down = true)), pressed(listOf(Key.S)))
+        assertEquals(listOf(Keys.NONE, Keys(right = true)), pressed(listOf(Key.D)))
+    }
+
+    @Test
     fun touchAddsToTheKeysAndShortTouchesCount() {
         val keyboard = Keyboard()
         keyboard.onKey(Key.DirectionLeft, down = true)
