@@ -34,4 +34,5 @@ plugins {
 
 include(":sharedLogic")
 include(":sharedUI")
+include(":androidApp")
 include(":desktopApp")
