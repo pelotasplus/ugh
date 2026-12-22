@@ -18,6 +18,9 @@ class Session {
     internal fun play(data: GameData, firstLevel: Int?, opening: Opening, storage: Storage?, friends: Friends?): Play =
         play ?: Play(data, firstLevel, opening, storage, friends).also { play = it }
 
+    /** Android's Back. False where it should leave the app. */
+    fun back(): Boolean = play?.back() == true
+
     fun close() {
         play?.speaker?.close()
         play = null
@@ -31,8 +34,27 @@ internal class Play(data: GameData, firstLevel: Int?, opening: Opening, storage:
     )
     val stepper = Stepper(game, friends)
     val speaker = Speaker(data.sounds)
+    val keyboard = Keyboard(onMute = ::mute)
+
+    /** The pause began with the question. */
+    var asksToGiveUp by mutableStateOf(false)
+
     var isMuted by mutableStateOf(false)
         private set
+
+    fun back(): Boolean {
+        when {
+            stepper.trouble != null -> Unit // has its own way out
+            game.isSearching -> keyboard.quit()
+            game.isPaused -> keyboard.pause()
+            game.world == null && game.pair == null -> return false
+            !asksToGiveUp -> {
+                asksToGiveUp = true
+                keyboard.pause()
+            }
+        }
+        return true
+    }
 
     fun mute() {
         isMuted = !isMuted

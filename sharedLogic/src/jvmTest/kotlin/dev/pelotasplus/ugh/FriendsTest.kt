@@ -93,6 +93,20 @@ class FriendsTest {
     }
 
     @Test
+    fun givesUpAtGetReadyAndPausesThere() {
+        game.join(Friends.Plays("SAM", 0, Together(0, Difficulty.EASY, 9), 4))
+        step(300)
+        step(1, Input(pause = true))
+        assertTrue(game.isPaused)
+        step(1, Input(anyKey = true))
+        assertNotNull(game.pair)
+        step(1, Input(quit = true))
+        assertTrue(!game.isPaused && game.pair == null)
+        step(400)
+        assertNull(game.world)
+    }
+
+    @Test
     fun getReadyHasRoomForTheDifficulty() {
         for (l in data.teamLevels) for (t in data.texts.getReady(1, l).lines) assertTrue(t.y !in 113..143, "$t")
     }

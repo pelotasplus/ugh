@@ -42,7 +42,7 @@ internal fun GameScreen(data: GameData, play: Play) {
     val game = play.game
     val speaker = play.speaker
     val stepper = play.stepper
-    val keyboard = remember(play) { Keyboard(onMute = play::mute) }
+    val keyboard = play.keyboard
     val focus = remember { FocusRequester() }
     val focused = LocalWindowInfo.current.isWindowFocused
     var frame by remember(game) { mutableLongStateOf(0L) }
@@ -82,6 +82,8 @@ internal fun GameScreen(data: GameData, play: Play) {
     }
     val isTyping = remember(frame) { game.isTyping }
     val hasSpace = remember(frame) { game.isTypingName }
+
+    LaunchedEffect(isPaused, isPlaying) { if (!isPaused) play.asksToGiveUp = false }
 
     // Its buttons took the keyboard along.
     LaunchedEffect(isPaused, trouble != null) { focus.requestFocus() }
@@ -151,7 +153,7 @@ internal fun GameScreen(data: GameData, play: Play) {
                     keyboard.clear()
                 }
                 WaitingMenu(data, trouble, ::giveUp, Modifier.align(Alignment.Center))
-            } else if (isPaused) PauseMenu(data, play.isMuted, keyboard::pause, play::mute, keyboard::quit, Modifier.align(Alignment.Center))
+            } else if (isPaused) PauseMenu(data, play.isMuted, play.asksToGiveUp, keyboard::pause, play::mute, keyboard::quit, Modifier.align(Alignment.Center))
         }
     }
 }

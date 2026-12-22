@@ -61,14 +61,14 @@ private const val SLAB_HEIGHT = 26
 
 @Composable
 internal fun PauseMenu(
-    data: GameData, isMuted: Boolean, onContinue: () -> Unit, onMute: () -> Unit, onQuit: () -> Unit, modifier: Modifier = Modifier,
+    data: GameData, isMuted: Boolean, asksToGiveUp: Boolean, onContinue: () -> Unit, onMute: () -> Unit, onQuit: () -> Unit, modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier) {
         val pixel = minOf(2.2.dp, maxWidth / PANEL_WIDTH, maxHeight / PANEL_HEIGHT)
         // A tap beside the menu goes on, but not one that just misses a slab.
         Box(Modifier.pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }, Alignment.Center) {
             Picture(data, remember(data) { wetSlab(data, PANEL_WIDTH, PANEL_HEIGHT) }, pixel)
-            var isGivingUp by remember { mutableStateOf(false) }
+            var isGivingUp by remember(asksToGiveUp) { mutableStateOf(asksToGiveUp) }
             Column(verticalArrangement = Arrangement.spacedBy(pixel * 6), horizontalAlignment = Alignment.CenterHorizontally) {
                 @Composable
                 fun Slab(label: String, onClick: () -> Unit) =
@@ -79,7 +79,7 @@ internal fun PauseMenu(
                     }
                     Slab("YES", onQuit)
                     // Where "give up" was, so that a double tap changes nothing.
-                    Slab("NO") { isGivingUp = false }
+                    Slab("NO") { if (asksToGiveUp) onContinue() else isGivingUp = false }
                 } else {
                     Slab("CONTINUE", onContinue)
                     Slab(if (isMuted) "SOUND: OFF" else "SOUND: ON", onMute)

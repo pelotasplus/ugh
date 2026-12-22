@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.pelotasplus.ugh.data.UghImporter
 import dev.pelotasplus.ugh.ui.App
+import dev.pelotasplus.ugh.ui.Session
 import dev.pelotasplus.ugh.rules.Storage
 import java.io.File
 import java.io.IOException
@@ -28,6 +30,17 @@ class MainActivity : ComponentActivity() {
 
     private val asker = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
         onPermission(answers.isNotEmpty() && answers.values.all { it })
+    }
+
+    private val session = Session()
+
+    private val back = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            if (session.back()) return
+            isEnabled = false
+            onBackPressedDispatcher.onBackPressed()
+            isEnabled = true
+        }
     }
 
     private lateinit var friends: NearbyFriends
@@ -67,10 +80,11 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+        onBackPressedDispatcher.addCallback(this, back)
         friends = NearbyFriends(applicationContext, ::permit, ::keepScreenOn)
         val gameFile = UghImporter.FILE_NAMES.firstNotNullOfOrNull(::bundled)
         setContent {
-            App(gameFile, storage = storage, friends = friends, pickFile = { callback ->
+            App(gameFile, session = session, storage = storage, friends = friends, pickFile = { callback ->
                 onFile = callback
                 picker.launch(arrayOf("*/*"))
             })
@@ -79,6 +93,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         friends.stop()
+        session.close()
         super.onDestroy()
     }
 

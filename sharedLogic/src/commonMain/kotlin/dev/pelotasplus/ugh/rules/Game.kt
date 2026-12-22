@@ -115,8 +115,11 @@ class Game(
 
     fun step(input: Input) {
         cues.clear()
-        if (scene is Play && input.pause) isPaused = !isPaused
-        if (input.quit) isPaused = false
+        if ((scene is Play || pair != null) && input.pause) isPaused = !isPaused
+        if (input.quit) {
+            isPaused = false
+            if (pair != null && scene !is Play) scene = gameOver(score)
+        }
         if (isPaused) return
         scene.step(input)
         brightness = scene.brightness.coerceIn(0, World.FULL_BRIGHTNESS)
