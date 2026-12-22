@@ -1,0 +1,259 @@
+package dev.pelotasplus.ugh.rules
+
+import dev.pelotasplus.ugh.audio.SoundCue
+import dev.pelotasplus.ugh.data.GameData
+import dev.pelotasplus.ugh.data.SoundId
+import dev.pelotasplus.ugh.data.TextLine
+import dev.pelotasplus.ugh.data.TextScreen
+import dev.pelotasplus.ugh.render.Framebuffer
+import dev.pelotasplus.ugh.render.Hud
+import dev.pelotasplus.ugh.render.LevelRenderer
+import dev.pelotasplus.ugh.render.drawTextScreen
+
+/** What the player did since the last step. */
+class Input(
+    /** By player. */
+    val keys: List<Keys> = emptyList(),
+    /** Any key went down, or a click or touch. */
+    val anyKey: Boolean = false,
+    val quit: Boolean = false,
+    val pause: Boolean = false,
+    /** F1.. as 1.. */
+    val function: Int? = null,
+    /** Letters and digits, [ENTER] and [BACKSPACE]. */
+    val typed: List<Char> = emptyList(),
+    /** Where the picture was clicked or touched, in its pixels. */
+    val tap: Pair<Int, Int>? = null,
+) {
+    companion object {
+        const val ENTER = '\n'
+        const val BACKSPACE = '\b'
+    }
+}
+
+/**
+ * From the menu through the levels to "bad luck", and again. Call [step]
+ * [STEPS_PER_SECOND] times a second, play its [sounds], then show [picture] at [brightness].
+ *
+ * With [firstLevel] the first game starts right there.
+ *
+ * Still missing from the original's flow: title, credits, story, high scores, ending.
+ */
+class Game(
+    private val data: GameData,
+    firstLevel: Int? = null,
+    private val classic: Boolean = false,
+    private val clockSeconds: () -> Int = { 0 },
+) {
+    val picture = Framebuffer()
+
+    /** 0..256. */
+    var brightness = 0
+        private set
+    var isPaused = false
+        private set
+
+    /** What the last [step] wants to be heard. The music goes on during a pause. */
+    val sounds: List<SoundCue> get() = cues
+    private val cues = mutableListOf<SoundCue>()
+
+    // What the menu sets stays until the program ends.
+    var players = 1
+        private set
+    private var difficulty = 1
+    private var password = ""
+
+    private val levels get() = if (players == 2) data.teamLevels else data.onePlayerLevels
+    private val renderer = LevelRenderer(data)
+    private var level = firstLevel ?: 0
+    private var lastWaterRow = STORY_WATER_ROW
+    private var scene: Scene = if (firstLevel == null) Menu() else getReady()
+
+    fun step(input: Input) {
+        cues.clear()
+        if (scene is Play && input.pause) isPaused = !isPaused
+        if (input.quit) isPaused = false
+        if (isPaused) return
+        scene.step(input)
+        brightness = scene.brightness.coerceIn(0, World.FULL_BRIGHTNESS)
+        scene.next()?.let { scene = it }
+    }
+
+    /** The world being played, if any. */
+    val world: World? get() = (scene as? Play)?.world
+
+    /** The menu waits for a password. */
+    val isTyping: Boolean get() = (scene as? Menu)?.isTyping == true
+
+    private interface Scene {
+        val brightness: Int
+        fun step(input: Input)
+
+        /** The scene to go on with, or null while this one lasts. */
+        fun next(): Scene?
+    }
+
+    private inner class Menu : Scene {
+        override var brightness = 0
+        var isTyping = false
+            private set
+        private var age = 0
+        private var blink = 0
+        private var leaving = false
+
+        override fun step(input: Input) {
+            if (age == 0) cues += SoundCue.Start(SoundId.MUSIC_TITLE)
+            if (++age <= DARK_FRAMES) return
+            if (!leaving) if (isTyping) type(input.typed) else choose(input)
+            brightness = minOf(brightness + if (leaving) -TEXT_FADE else TEXT_FADE, World.FULL_BRIGHTNESS)
+            draw()
+        }
+
+        override fun next() = if (leaving && brightness <= 0) Dark(::newGame) else null
+
+        private fun choose(input: Input) {
+            val typed = input.typed.firstOrNull()
+            when (input.function ?: input.tap?.let(::row) ?: if (typed == Input.ENTER) 1 else typed?.digitToIntOrNull()) {
+                1 -> leaving = true
+                2 -> {
+                    isTyping = true
+                    blink = 0
+                    password = ""
+                }
+                3 -> difficulty = (difficulty + 1) % data.texts.difficulties.size
+                4 -> players = 3 - players
+            }
+        }
+
+        /** The original's lines are easy to miss with a finger, so the password's two count as well. */
+        private fun row(at: Pair<Int, Int>): Int? = when (at.second) {
+            in MENU_TOP until MENU_TOP + 4 * LINE -> (at.second - MENU_TOP) / LINE + 1
+            in PASSWORD_ROW - LINE until PASSWORD_ROW + LINE -> 2
+            else -> null
+        }
+
+        private fun type(keys: List<Char>) {
+            blink++
+            for (key in keys.map { it.uppercaseChar() }) when {
+                key == Input.ENTER -> isTyping = false
+                key == Input.BACKSPACE -> password = password.dropLast(1).also { blink = 0 }
+                (key in 'A'..'Z' || key in '0'..'9') && password.length < PASSWORD_LENGTH -> {
+                    password += key
+                    blink = 0
+                }
+            }
+        }
+
+        private fun draw() {
+            val menu = data.texts.menu(difficulty, players - 1)
+            val shown = when {
+                !isTyping -> password.ifEmpty { NO_PASSWORD }
+                password.length < PASSWORD_LENGTH && blink and 0x10 == 0 -> "$password?"
+                else -> password
+            }
+            // TODO: line F5, control options, when there is anything but a keyboard to choose.
+            val lines = menu.lines.filter { it.y != MENU_TOP + 4 * LINE && it.y != PASSWORD_ROW } + TextLine(shown, 0, PASSWORD_ROW)
+            picture.clear()
+            picture.drawTextScreen(data, menu.copy(lines = lines))
+        }
+    }
+
+    /** As in the original an unknown password means level 1, without a word. */
+    private fun newGame(): Scene {
+        level = levels.indexOfFirst { it.password == password }.coerceAtLeast(0)
+        lastWaterRow = STORY_WATER_ROW
+        return getReady()
+    }
+
+    /** Fades in, stays for [frames] or until a key, fades out. */
+    private inner class Text(
+        text: TextScreen,
+        private val jingle: SoundId,
+        private val frames: Int,
+        private val then: () -> Scene,
+    ) : Scene {
+        override var brightness = 0
+        private var age = 0
+        private var leaving = false
+
+        init {
+            picture.clear()
+            picture.drawTextScreen(data, text)
+        }
+
+        override fun step(input: Input) {
+            if (age == 0) cues += SoundCue.Start(jingle)
+            if (++age > frames || input.anyKey) leaving = true
+            brightness = minOf(brightness + if (leaving) -TEXT_FADE else TEXT_FADE, World.FULL_BRIGHTNESS)
+        }
+
+        override fun next() = if (leaving && brightness <= 0) then() else null
+    }
+
+    /** The original waits in the dark until the music has faded. */
+    private inner class Dark(private val then: () -> Scene) : Scene {
+        override val brightness = 0
+        private var age = 0
+
+        override fun step(input: Input) {
+            if (age++ == 0) cues += SoundCue.FadeOut
+        }
+
+        override fun next() = if (age >= FADE_FRAMES) then() else null
+    }
+
+    private inner class Play(val world: World) : Scene {
+        override val brightness get() = world.brightness
+        private val hud = Hud(data, players)
+        private var hasMusic = false
+
+        override fun step(input: Input) {
+            if (!hasMusic) {
+                cues += SoundCue.Start(SoundId.MUSIC_GAME) // the jingle may still be playing
+                hasMusic = true
+            }
+            if (input.quit) world.quit()
+            hud.update(world)
+            world.step(*input.keys.toTypedArray())
+            cues += world.sounds
+            renderer.draw(world, picture)
+            hud.draw(picture)
+            lastWaterRow = world.waterRow
+        }
+
+        override fun next(): Scene? = if (world.isOver) Dark(::leave) else null
+
+        private fun leave(): Scene = when {
+            world.isCleared && level == levels.lastIndex -> Menu() // TODO: the ending
+            world.isCleared -> {
+                level++
+                getReady(world.score, world.lives, world.multiplier)
+            }
+            world.lives > 1 -> getReady(world.score, world.lives - 1)
+            else -> Text(data.texts.gameOver(), SoundId.JINGLE_GAME_OVER, GAME_OVER_FRAMES, ::Menu)
+        }
+    }
+
+    private fun getReady(score: Int = 0, lives: Int = LIVES, multiplier: Int = 1): Scene =
+        Text(data.texts.getReady(level + 1, levels[level]), SoundId.JINGLE_GET_READY, Int.MAX_VALUE) {
+            Play(World(data, levels[level], players, difficulty, score, lives, multiplier, classic, clockSeconds(), lastWaterRow))
+        }
+
+    companion object {
+        const val STEPS_PER_SECOND = 70
+        private const val TEXT_FADE = 4
+        private const val GAME_OVER_FRAMES = 700
+        private const val FADE_FRAMES = 126 // 1.8 s
+        private const val LIVES = 3
+
+        /** The original shows the story before each game; its water matters to the first rain. */
+        private const val STORY_WATER_ROW = 180
+
+        private const val DARK_FRAMES = 40
+        private const val MENU_TOP = 72
+        private const val LINE = 16
+        private const val PASSWORD_ROW = 176
+        private const val PASSWORD_LENGTH = 20
+        private const val NO_PASSWORD = "NONE"
+    }
+}
