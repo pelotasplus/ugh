@@ -17,6 +17,7 @@
     <application
         android:allowBackup="true"
         android:appCategory="game"
+        android:icon="@mipmap/ic_launcher"
         android:label="Ugh!"
         android:supportsRtl="true"
         android:theme="@style/Theme.Ugh">
