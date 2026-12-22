@@ -36,4 +36,6 @@ dependencies {
     implementation(projects.sharedUI)
     implementation(libs.androidx.activity.compose)
     implementation(libs.play.services.nearby)
+    // Nearby brings one from 2018, which is too old for asking permissions.
+    implementation(libs.androidx.fragment)
 }
