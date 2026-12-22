@@ -54,6 +54,8 @@ Ours in the menu, besides the original:
 
 - F5 goes on at the furthest level reached, with a new score and three lives, as
   its password would.
+- SUPER EASY: a crash takes a hit a quarter harder than on EASY, and the fuel
+  lasts twice as long.
 - It starts with EASY; the original starts with MEDIUM.
 
 Missing: joysticks, and with them the original's "F5: CONTROL OPTIONS".

@@ -46,6 +46,7 @@ class World(
     var waterRow = waterLevel shr 5; internal set
     internal var oddFrame = false
     internal var waterMoved = false
+    private var burnsFuel = true
 
     val crafts = List(players) { Craft(it, level.crafts[it].x, level.crafts[it].y) }
     val platforms = level.platforms.map(::PlatformState)
@@ -82,7 +83,12 @@ class World(
         }
         stepWater()
         for (c in crafts) c.keys = keys.getOrElse(c.index) { Keys.NONE }
+        val tank = fuel
         if (brightness > CONTROL_FROM || fade <= 0) for (c in crafts) stepCraft(c)
+        if (difficulty == Difficulty.SUPER_EASY) {
+            if (!burnsFuel) fuel = tank
+            burnsFuel = !burnsFuel
+        }
         actors.forEachIndexed { i, a -> stepActor(a, i) }
         for (e in enemies) stepEnemy(e)
         stepItems()

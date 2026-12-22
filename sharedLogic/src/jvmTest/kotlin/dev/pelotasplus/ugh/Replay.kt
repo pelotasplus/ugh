@@ -27,7 +27,7 @@ internal class Replay(private val json: JsonObject) {
 
     fun world(data: GameData, clockSeconds: Int = 0) = World(
         data, (if (players == 1) data.onePlayerLevels else data.teamLevels)[json.int("level")], players,
-        Difficulty.entries[json.int("difficulty")],
+        Difficulty.entries[json.int("difficulty") + 1], // the original has no SUPER EASY
         classic = json["classic"]?.jsonPrimitive?.boolean ?: true, clockSeconds = clockSeconds,
     )
 

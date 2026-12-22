@@ -294,6 +294,7 @@ class Game(
             }
             val lines = menu.lines.mapNotNull {
                 when (it.y) {
+                    MENU_TOP + 2 * LINE -> if (settings.difficulty == Difficulty.SUPER_EASY) it.copy(text = SUPER_EASY) else it
                     // The original's control options. TODO: they need a place when there is anything but a keyboard to choose.
                     MENU_TOP + 4 * LINE -> if (reached > 0) it.copy(text = RESUME + (reached + 1)) else null
                     PASSWORD_ROW -> null
@@ -468,6 +469,7 @@ class Game(
         private const val PASSWORD_LENGTH = 20
         private const val NAME_ROW = 160
         private const val NO_PASSWORD = "NONE"
+        private const val SUPER_EASY = " F3: SUPER EASY"
         private const val RESUME = " F5: RESUME LEVEL "
         private const val HIGH_SCORES = "highscores"
         private const val SETTINGS = "settings"

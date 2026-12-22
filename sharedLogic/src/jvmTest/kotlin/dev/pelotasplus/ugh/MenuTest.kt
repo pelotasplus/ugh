@@ -10,6 +10,7 @@ import dev.pelotasplus.ugh.rules.Difficulty
 import dev.pelotasplus.ugh.rules.Difficulty.EASY
 import dev.pelotasplus.ugh.rules.Difficulty.HARD
 import dev.pelotasplus.ugh.rules.Difficulty.MEDIUM
+import dev.pelotasplus.ugh.rules.Difficulty.SUPER_EASY
 import dev.pelotasplus.ugh.rules.Game
 import dev.pelotasplus.ugh.rules.Input
 import dev.pelotasplus.ugh.rules.Settings
@@ -49,9 +50,10 @@ class MenuTest {
     }
 
     private fun shows(difficulty: Difficulty, players: Int, password: String, resume: Int? = null) {
-        val screen = data.texts.menu(difficulty.ordinal, players - 1)
-        val lines = screen.lines.filter { it.y != 136 && it.y != 176 } + listOfNotNull(
+        val screen = data.texts.menu(maxOf(difficulty.ordinal - 1, 0), players - 1)
+        val lines = screen.lines.filter { it.y != 136 && it.y != 176 && (it.y != 104 || difficulty != SUPER_EASY) } + listOfNotNull(
             TextLine(password, 0, 176),
+            TextLine(" F3: SUPER EASY", 0, 104).takeIf { difficulty == SUPER_EASY },
             resume?.let { TextLine(" F5: RESUME LEVEL $it", 0, 136) },
         )
         val expected = Framebuffer().apply { drawTextScreen(data, TextScreen(screen.waterRow, screen.hasTitle, lines)) }
@@ -77,6 +79,8 @@ class MenuTest {
         shows(MEDIUM, 1, "NONE")
         type("3")
         shows(HARD, 1, "NONE")
+        step(1, Input(tap = 60 to 110))
+        shows(SUPER_EASY, 1, "NONE")
         step(1, Input(tap = 60 to 110))
         shows(EASY, 1, "NONE")
         step(1, Input(tap = 60 to 125))

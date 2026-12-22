@@ -1,6 +1,7 @@
 package dev.pelotasplus.ugh.rules
 
-enum class Difficulty(internal val original: Int) { EASY(0), MEDIUM(1), HARD(2) }
+/** The original's three, and an easier one: it takes a hit a quarter harder to crash, and fuel lasts twice as long. */
+enum class Difficulty(internal val original: Int) { SUPER_EASY(0), EASY(0), MEDIUM(1), HARD(2) }
 
 /** What the menu remembers. [reached] is the furthest level (from 0) of the one player's game and of the team's. */
 data class Settings(
