@@ -1,0 +1,17 @@
+# Cloudflare config for the web (wasmJs) build.
+#
+# ugh.pelotasplus.dev is the Worker `ugh`, with static assets (Workers Assets).
+# Deploy with:
+#   npx wrangler deploy
+#
+# `name` MUST match the Worker, or a new one is created. Check with:
+#   npx wrangler deployments list --name ugh
+name = "ugh"
+compatibility_date = "2026-12-22"
+routes = [{ pattern = "ugh.pelotasplus.dev", custom_domain = true }]
+
+[build]
+command = "./gradlew :webApp:wasmJsBrowserDistribution"
+
+[assets]
+directory = "webApp/build/dist/wasmJs/productionExecutable"
