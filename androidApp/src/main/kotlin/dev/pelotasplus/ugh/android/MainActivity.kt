@@ -1,7 +1,9 @@
 package dev.pelotasplus.ugh.android
 
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +22,24 @@ class MainActivity : ComponentActivity() {
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { onFile(read(it)) }
+    }
+
+    private var onPermission: (Boolean) -> Unit = {}
+
+    private val asker = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+        onPermission(answers.isNotEmpty() && answers.values.all { it })
+    }
+
+    private lateinit var friends: NearbyFriends
+
+    private fun permit(permissions: List<String>, onAnswer: (Boolean) -> Unit) {
+        if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return onAnswer(true)
+        onPermission = onAnswer
+        asker.launch(permissions.toTypedArray())
+    }
+
+    private fun keepScreenOn(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private val storage = object : Storage {
@@ -47,13 +67,19 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+        friends = NearbyFriends(applicationContext, ::permit, ::keepScreenOn)
         val gameFile = UghImporter.FILE_NAMES.firstNotNullOfOrNull(::bundled)
         setContent {
-            App(gameFile, storage = storage, pickFile = { callback ->
+            App(gameFile, storage = storage, friends = friends, pickFile = { callback ->
                 onFile = callback
                 picker.launch(arrayOf("*/*"))
             })
         }
+    }
+
+    override fun onDestroy() {
+        friends.stop()
+        super.onDestroy()
     }
 
     /** Only debug builds have it, see build.gradle.kts. */

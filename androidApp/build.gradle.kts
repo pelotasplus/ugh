@@ -35,4 +35,5 @@ android {
 dependencies {
     implementation(projects.sharedUI)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.play.services.nearby)
 }
