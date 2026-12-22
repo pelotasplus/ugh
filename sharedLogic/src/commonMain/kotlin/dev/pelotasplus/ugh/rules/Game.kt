@@ -44,7 +44,8 @@ enum class Opening { NONE, PLAYS, WAITS }
  *
  * With [firstLevel] the first game starts right there, without an [opening].
  *
- * [storage] keeps the high scores and the menu's settings.
+ * [storage] keeps the high scores and the menu's settings. With [friends] two players need two phones: while there
+ * is a [pair], both must [step] with the same input.
  */
 class Game(
     private val data: GameData,
@@ -53,6 +54,7 @@ class Game(
     private val clockSeconds: () -> Int = { 0 },
     private val opening: Opening = Opening.NONE,
     private val storage: Storage? = null,
+    private val friends: Friends? = null,
 ) {
     val picture = Framebuffer()
 
@@ -84,12 +86,19 @@ class Game(
             field = value
             storage?.save(SETTINGS, value.toText())
         }
-    val players get() = settings.players
+    val players get() = if (pair != null) 2 else settings.players
+    private val difficulty get() = pair?.together?.difficulty ?: settings.difficulty
     private var password = ""
 
     private val levels get() = if (players == 2) data.teamLevels else data.onePlayerLevels
     private val renderer = LevelRenderer(data)
     private var level = firstLevel ?: 0
+
+    /** The game on two phones that is on. */
+    var pair: Friends.Plays? = null
+        private set
+    private var attempts = 0 // of the pair
+    private var score = 0
 
     /** The furthest one, to go on from; 0 for none. */
     private val reached get() = settings.reached[players - 1].coerceAtMost(levels.lastIndex)
@@ -116,6 +125,29 @@ class Game(
 
     /** The world being played, if any. */
     val world: World? get() = (scene as? Play)?.world
+
+    /** Looks for the other phone. */
+    val isSearching: Boolean get() = scene is Search
+
+    /** Both start with the next [step]. */
+    fun join(pair: Friends.Plays) {
+        this.pair = pair
+        attempts = 0
+        isPaused = false
+        level = pair.together.level.coerceIn(data.teamLevels.indices)
+        lastWaterRow = STORY_WATER_ROW
+        scene = Dark(::getReady)
+    }
+
+    /** Goes on without the other phone, which does not answer. */
+    fun part() {
+        if (pair == null) return
+        isPaused = false
+        scene = gameOver(score)
+    }
+
+    /** Of the [world], 0 without one. The same on two phones that play the same. */
+    val checksum: Int get() = world?.checksum() ?: 0
 
     /** The menu waits for a password, or the high scores for a name. */
     val isTyping: Boolean get() = (scene as? Menu)?.isTyping == true || isTypingName
@@ -248,6 +280,7 @@ class Game(
         override fun next() = when {
             !leaving || brightness > 0 -> null
             goesRound -> title(music = null)
+            friends != null && players == 2 -> Search(friends, if (resumes) reached else chosenLevel())
             resumes -> resume()
             else -> newGame()
         }
@@ -299,6 +332,7 @@ class Game(
             val lines = menu.lines.mapNotNull {
                 when (it.y) {
                     MENU_TOP + 2 * LINE -> if (settings.difficulty == Difficulty.SUPER_EASY) it.copy(text = SUPER_EASY) else it
+                    MENU_TOP + 3 * LINE -> if (friends != null && players == 2) it.copy(text = TWO_PHONES) else it
                     // The original's control options. TODO: they need a place when there is anything but a keyboard to choose.
                     MENU_TOP + 4 * LINE -> if (reached > 0) it.copy(text = RESUME + (reached + 1)) else null
                     PASSWORD_ROW -> null
@@ -310,7 +344,69 @@ class Game(
         }
     }
 
-    private fun gameOver(score: Int): Scene = Dark { if (highScores.rank(score) == null) title() else NameEntry(score) }
+    /** Until both said yes, or this one goes back to the menu. */
+    private inner class Search(private val friends: Friends, level: Int) : Scene {
+        override var brightness = 0
+        private var leaving = false
+
+        init {
+            friends.search(Wish(level, settings.difficulty))
+        }
+
+        override fun step(input: Input) {
+            val asks = friends.state as? Friends.Asks
+            if (!leaving) when (input.function ?: input.tap?.let(::row) ?: input.typed.firstOrNull()?.digitToIntOrNull() ?: if (input.quit) 2 else null) {
+                1 -> if (asks != null) friends.answer(true)
+                2 -> if (asks != null) friends.answer(false) else {
+                    friends.stop()
+                    leaving = true
+                }
+            }
+            brightness = minOf(brightness + if (leaving) -TEXT_FADE else TEXT_FADE, World.FULL_BRIGHTNESS)
+            draw()
+        }
+
+        override fun next(): Scene? {
+            if (leaving) return if (brightness <= 0) menu() else null
+            join(friends.state as? Friends.Plays ?: return null)
+            return scene
+        }
+
+        private fun row(at: Pair<Int, Int>): Int? = when (at.second) {
+            in YES_ROW - 8 until YES_ROW + LINE -> 1
+            in NO_ROW - 8 until NO_ROW + LINE + 8 -> 2
+            else -> null
+        }
+
+        private fun draw() {
+            val (text, choices) = when (val s = friends.state) {
+                is Friends.Asks -> "PLAY WITH\n${s.name}?" to listOf(YES_ROW to "F1: YES", NO_ROW to "F2: NO")
+                is Friends.Waits -> "WAITING FOR\n${s.name}..." to listOf(NO_ROW to "F2: BACK")
+                is Friends.Looks -> "LOOKING FOR\nA FRIEND...\n${s.problem.orEmpty()}" to listOf(NO_ROW to "F2: BACK")
+                is Friends.Plays -> return
+            }
+            val lines = rockLines(text).take((YES_ROW - MENU_TOP) / LINE).mapIndexed { i, l ->
+                centred(l, MENU_TOP + i * LINE + if (i >= 2 && friends.state is Friends.Looks) LINE / 2 else 0) // the problem
+            }
+            picture.clear()
+            picture.drawTextScreen(data, TextScreen(MENU_WATER_ROW, true, lines + choices.map { (y, l) -> centred(l, y) }))
+        }
+    }
+
+    private fun centred(text: String, y: Int) = TextLine(text, (picture.width - LINE * text.length) / 2, y)
+
+    /** Two phones part here, and are soon ready for another game. */
+    private fun gameOver(score: Int): Scene {
+        val wasPair = pair != null
+        pair = null
+        return Dark {
+            when {
+                highScores.rank(score) != null -> NameEntry(score)
+                wasPair -> Menu(withMusic = true)
+                else -> title()
+            }
+        }
+    }
 
     private inner class NameEntry(private val score: Int) : Scene {
         override var brightness = 0
@@ -355,8 +451,10 @@ class Game(
     }
 
     /** As in the original an unknown password means level 1, without a word. */
+    private fun chosenLevel() = levels.indexOfFirst { it.password == password }.coerceAtLeast(0)
+
     private fun newGame(): Scene {
-        level = levels.indexOfFirst { it.password == password }.coerceAtLeast(0)
+        level = chosenLevel()
         settings = settings.reaching(level)
         lastWaterRow = STORY_WATER_ROW
         return Cut(CutsceneId.STORY) { Dark(::getReady) }
@@ -432,6 +530,7 @@ class Game(
             renderer.draw(world, picture)
             hud.draw(picture)
             lastWaterRow = world.waterRow
+            score = world.score
         }
 
         override fun next(): Scene? = if (world.isOver) Dark(::leave) else null
@@ -448,10 +547,15 @@ class Game(
         }
     }
 
-    private fun getReady(score: Int = 0, lives: Int = LIVES, multiplier: Int = 1): Scene =
-        Text(data.texts.getReady(level + 1, levels[level]), SoundId.JINGLE_GET_READY, Int.MAX_VALUE) {
-            Play(World(data, levels[level], players, settings.difficulty, score, lives, multiplier, classic, clockSeconds(), lastWaterRow))
+    private fun getReady(score: Int = 0, lives: Int = LIVES, multiplier: Int = 1): Scene {
+        this.score = score
+        val screen = data.texts.getReady(level + 1, levels[level])
+        val you = pair?.let { listOf(centred("YOU ARE PLAYER ${it.me + 1}", YOU_ROW)) }.orEmpty()
+        return Text(screen.copy(lines = you + screen.lines), SoundId.JINGLE_GET_READY, Int.MAX_VALUE) {
+            val clock = pair?.let { it.together.seed + attempts++ } ?: clockSeconds()
+            Play(World(data, levels[level], players, difficulty, score, lives, multiplier, classic, clock, lastWaterRow))
         }
+    }
 
     companion object {
         const val STEPS_PER_SECOND = 70
@@ -470,6 +574,11 @@ class Game(
         private const val MENU_TOP = 72
         private const val LINE = 16
         private const val PASSWORD_ROW = 176
+        private const val MENU_WATER_ROW = 175
+        private const val YES_ROW = 136
+        private const val NO_ROW = 160
+        private const val YOU_ROW = 8
+        private const val TWO_PHONES = " F4: TWO PHONES"
         private const val PASSWORD_LENGTH = 20
         private const val NAME_ROW = 160
         private const val NO_PASSWORD = "NONE"
