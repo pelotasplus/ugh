@@ -107,6 +107,9 @@ private const val KEY_WIDTH = 24
 private const val WIDE_KEY_WIDTH = 36
 private const val PAD_WIDTH = 10 * (KEY_WIDTH + 1) + 3
 
+/** At most. */
+internal val LETTER_PAD_HEIGHT = 190.dp
+
 /** Only what a password or, with [hasSpace], a name can have. */
 @Composable
 internal fun LetterPad(data: GameData, hasSpace: Boolean, onKey: (Char) -> Unit, modifier: Modifier = Modifier) {

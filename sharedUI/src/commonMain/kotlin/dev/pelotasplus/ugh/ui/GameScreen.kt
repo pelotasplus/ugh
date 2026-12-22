@@ -4,9 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,11 +94,9 @@ internal fun GameScreen(data: GameData, play: Play) {
             }
             .focusRequester(focus).focusable(),
     ) {
-        // Upright, the picture goes to the top and leaves the rest to the thumbs.
-        val isUpright = maxHeight > maxWidth
-        val belowPicture = if (isUpright) Modifier.padding(top = maxWidth * 3 / 4) else Modifier
         val size = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val canvas by rememberUpdatedState(if (isUpright) Size(size.width, size.width * 3 / 4) else size)
+        val canvas by rememberUpdatedState(size)
+        val shown = CanvasMapping.destRect(size.width, size.height)
         val density = LocalDensity.current.density
         val pad = remember(size, density, players) { TouchPad(size, density, players) }
         val activePad by rememberUpdatedState(pad.takeIf { usesTouch && isPlaying && !isPaused })
@@ -128,18 +124,21 @@ internal fun GameScreen(data: GameData, play: Play) {
             },
         ) {
             val palette = remember(colors, brightness) { colors.dimmed(brightness) }
-            val picture = if (isUpright) Modifier.fillMaxWidth().aspectRatio(4f / 3f) else Modifier.fillMaxSize()
-            GameCanvas(game.picture, palette, picture, frame)
+            GameCanvas(game.picture, palette, Modifier.fillMaxSize(), frame)
             if (isWaiting) {
-                val shown = CanvasMapping.destRect(canvas.width, canvas.height)
                 val pixel = (shown.width / 320 / density).dp
                 StartHint(data, pixel, Modifier.align(Alignment.TopCenter).padding(top = (shown.top / density).dp + pixel * 8))
             }
             activePad?.let {
                 TouchPadView(it, data, fingers, hasStone, Modifier.fillMaxSize())
-                PauseButton(data, keyboard::pause, Modifier.align(Alignment.TopEnd).then(belowPicture))
+                PauseButton(data, keyboard::pause, Modifier.align(Alignment.TopEnd))
             }
-            if (isTyping && usesTouch) LetterPad(data, hasSpace, keyboard::type, Modifier.align(Alignment.TopCenter).then(belowPicture))
+            if (isTyping && usesTouch) {
+                // Below the picture if it fits there, else over its top: what is typed is near the bottom.
+                val below = (shown.bottom / density).dp
+                val top = if ((size.height / density).dp - below >= LETTER_PAD_HEIGHT) below else 0.dp
+                LetterPad(data, hasSpace, keyboard::type, Modifier.align(Alignment.TopCenter).padding(top = top))
+            }
             if (isPaused) PauseMenu(data, play.isMuted, keyboard::pause, play::mute, keyboard::quit, Modifier.align(Alignment.Center))
         }
     }
