@@ -2,6 +2,9 @@
 
 package dev.pelotasplus.ugh.web
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import kotlinx.browser.document
@@ -19,22 +22,56 @@ import org.w3c.xhr.XMLHttpRequest
 import org.w3c.xhr.XMLHttpRequestResponseType
 import dev.pelotasplus.ugh.data.UghImporter
 import dev.pelotasplus.ugh.ui.App
+import dev.pelotasplus.ugh.ui.Session
 
 fun main() = findGame(UghImporter.FILE_NAMES, ::start)
 
 @OptIn(ExperimentalComposeUiApi::class)
 private fun start(gameFile: ByteArray?) {
-    ComposeViewport(document.body!!) { App(gameFile, pickFile = ::pickFile) }
-    focusCanvas()
+    val session = Session()
+    fun show() {
+        val screen = document.createElement("div") as HTMLElement
+        screen.style.width = "100%"
+        screen.style.height = "100%"
+        document.body!!.appendChild(screen)
+        var isShown by mutableStateOf(true)
+        ComposeViewport(screen) { if (isShown) App(gameFile, pickFile = ::pickFile, session = session) }
+        withCanvas { canvas ->
+            canvas.focus()
+            // Browsers take the graphics away from tabs in the background, and Compose would stay blank for good.
+            canvas.addEventListener("webglcontextlost", {
+                isShown = false
+                whenVisible {
+                    screen.remove()
+                    show()
+                }
+            })
+        }
+    }
+    show()
 }
 
-/** Without it the page gets no keys until the first click. Compose creates its canvas a little later, in a shadow root. */
-private fun focusCanvas() {
+private fun whenVisible(action: () -> Unit) {
+    if (!isHidden()) return action()
+    // Stays registered: Kotlin does not promise that a listener can be removed again.
+    var isDone = false
+    document.addEventListener("visibilitychange", {
+        if (!isDone && !isHidden()) {
+            isDone = true
+            action()
+        }
+    })
+}
+
+private fun isHidden(): Boolean = js("document.hidden")
+
+/** Compose creates its canvas a little later, in a shadow root. */
+private fun withCanvas(action: (HTMLElement) -> Unit) {
     val elements = document.querySelectorAll("body *")
     val canvas = (0 until elements.length).firstNotNullOfOrNull {
         (elements.item(it) as? Element)?.shadowRoot?.querySelector("canvas") as? HTMLElement
     }
-    if (canvas != null) canvas.focus() else window.requestAnimationFrame { focusCanvas() }
+    if (canvas != null) action(canvas) else window.requestAnimationFrame { withCanvas(action) }
 }
 
 /** The development server has the game in game-data/ (webpack.config.d); elsewhere this finds nothing. */

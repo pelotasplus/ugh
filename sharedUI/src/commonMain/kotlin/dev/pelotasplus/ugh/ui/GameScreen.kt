@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -38,22 +37,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import dev.pelotasplus.ugh.data.GameData
 import dev.pelotasplus.ugh.rules.Game
-import kotlin.time.Clock
 
-/** The menu, or straight to [firstLevel], counted from 0. Stands still while the window has no focus. */
+/** Stands still while the window has no focus. */
 @Composable
-fun GameScreen(data: GameData, firstLevel: Int? = null) {
-    val game = remember(data, firstLevel) {
-        Game(data, firstLevel, clockSeconds = { (Clock.System.now().epochSeconds % 60).toInt() })
-    }
-    val speaker = remember(data) { Speaker(data.sounds) }
-    DisposableEffect(speaker) { onDispose(speaker::close) }
-    var isMuted by remember(speaker) { mutableStateOf(false) }
-    val mute = {
-        isMuted = !isMuted
-        speaker.isMuted = isMuted
-    }
-    val keyboard = remember(game, speaker) { Keyboard(onMute = mute) }
+internal fun GameScreen(data: GameData, play: Play) {
+    val game = play.game
+    val speaker = play.speaker
+    val keyboard = remember(play) { Keyboard(onMute = play::mute) }
     val focus = remember { FocusRequester() }
     val focused = LocalWindowInfo.current.isWindowFocused
     var frame by remember(game) { mutableLongStateOf(0L) }
@@ -144,7 +134,7 @@ fun GameScreen(data: GameData, firstLevel: Int? = null) {
                 PauseButton(data, keyboard::pause, Modifier.align(Alignment.TopEnd).then(belowPicture))
             }
             if (isTyping && usesTouch) LetterPad(data, keyboard::type, Modifier.align(Alignment.TopCenter).then(belowPicture))
-            if (isPaused) PauseMenu(data, isMuted, keyboard::pause, mute, keyboard::quit, Modifier.align(Alignment.Center))
+            if (isPaused) PauseMenu(data, play.isMuted, keyboard::pause, play::mute, keyboard::quit, Modifier.align(Alignment.Center))
         }
     }
 }
