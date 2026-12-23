@@ -14,6 +14,8 @@ import java.io.IOException
 import javax.imageio.ImageIO
 
 fun main(args: Array<String>) {
+    // In the menu of macOS, else "MainKt" when Gradle starts it. Before anything of AWT.
+    System.setProperty("apple.awt.application.name", "Ugh!")
     val dir = File(dataDirArg(args)).absoluteFile.normalize()
     val level = levelArg(args)
     val exe = findExe(dir)
