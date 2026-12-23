@@ -1,5 +1,6 @@
 package dev.pelotasplus.ugh.desktop
 
+import androidx.compose.ui.graphics.toPainter
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -10,6 +11,7 @@ import dev.pelotasplus.ugh.ui.App
 import dev.pelotasplus.ugh.rules.Storage
 import java.io.File
 import java.io.IOException
+import javax.imageio.ImageIO
 
 fun main(args: Array<String>) {
     val dir = File(dataDirArg(args)).absoluteFile.normalize()
@@ -22,8 +24,10 @@ fun main(args: Array<String>) {
         else -> null
     }
     val storage = FileStorage(File(System.getProperty("user.home"), ".ugh"))
+    // macOS takes the one in build.gradle.kts.
+    val icon = ImageIO.read(FileStorage::class.java.getResource("/icon.png")).toPainter()
     application {
-        Window(::exitApplication, rememberWindowState(size = DpSize(960.dp, 780.dp)), title = "Ugh!") {
+        Window(::exitApplication, rememberWindowState(size = DpSize(960.dp, 780.dp)), title = "Ugh!", icon = icon) {
             App(bytes, problem, firstLevel = level?.minus(1), storage = storage)
         }
     }

@@ -26,6 +26,9 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Ugh"
             packageVersion = "1.0.0"
+            macOS { iconFile = file("icons/ugh.icns") }
+            windows { iconFile = file("icons/ugh.ico") }
+            linux { iconFile = file("src/main/resources/icon.png") }
         }
     }
 }
