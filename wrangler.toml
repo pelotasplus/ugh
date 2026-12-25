@@ -6,7 +6,11 @@
 #
 # `name` MUST match the Worker, or a new one is created. Check with:
 #   npx wrangler deployments list --name ugh
+#
+# The site asks for a password, the secret SITE_PASSWORD. Change it with:
+#   npx wrangler secret put SITE_PASSWORD
 name = "ugh"
+main = "webApp/worker/password.js"
 compatibility_date = "2026-12-22"
 routes = [{ pattern = "ugh.pelotasplus.dev", custom_domain = true }]
 
@@ -15,3 +19,8 @@ command = "./gradlew :webApp:wasmJsBrowserDistribution"
 
 [assets]
 directory = "webApp/build/dist/wasmJs/productionExecutable"
+binding = "ASSETS"
+run_worker_first = true
+
+[secrets]
+required = ["SITE_PASSWORD"]
